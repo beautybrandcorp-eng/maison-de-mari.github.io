@@ -136,24 +136,6 @@ body {
   }
 }
 
-/* цифры первого экрана (hero-stats.tsx): золотая фольга на светлом фоне, блик пробегает по очереди */
-.mdm-foil {
-  background: linear-gradient(100deg, #7d5a22 0%, #a98338 28%, #e9cf8f 44%, #fff3d2 50%, #e9cf8f 56%, #a98338 72%, #7d5a22 100%);
-  background-size: 300% 100%;
-  background-position: 100% 0;
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
-  /* курсив выходит за край — не обрезаем хвосты букв */
-  padding-right: 0.12em;
-  margin-right: -0.12em;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .mdm-foil {
-    animation: mdm-shine 6s ease-in-out infinite;
-  }
-}
-
 /* блик, который изредка пробегает по главной кнопке */
 .mdm-sheen {
   background: linear-gradient(105deg, transparent 35%, rgb(255 236 196 / 0.38) 48%, rgb(255 255 255 / 0.55) 50%, rgb(255 236 196 / 0.38) 52%, transparent 65%);
@@ -171,5 +153,67 @@ body {
   28%,
   100% {
     transform: translateX(120%);
+  }
+}
+
+/* главный заголовок «пишется» при открытии сайта (home-hero.tsx): буквы по очереди проявляются, каждая —
+   с золотым отсветом, который гаснет, как высыхают чернила; за последней написанной буквой бежит тонкая
+   золотая каретка, в конце она дважды мигает и гаснет. Только прозрачность и тень — строки не сдвигаются.
+   --i — номер буквы (пробелы тоже считаются — пауза между словами), --c — сколько шагов каретка стоит за буквой */
+.mdm-write {
+  position: relative;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .mdm-write {
+    animation: mdm-write 0.5s cubic-bezier(0.22, 1, 0.36, 1) calc(var(--lead) + var(--i) * var(--step)) both;
+  }
+  .mdm-write::after {
+    content: "";
+    position: absolute;
+    right: -0.06em;
+    top: 0.18em;
+    bottom: 0.02em;
+    width: max(2px, 0.045em);
+    border-radius: 1px;
+    background: var(--color-gold);
+    opacity: 0;
+    pointer-events: none;
+    animation: mdm-caret calc(var(--c, 1) * var(--step)) linear calc(var(--lead) + var(--i) * var(--step));
+  }
+  .mdm-write[data-end]::after {
+    animation: mdm-caret-end 1.6s linear calc(var(--lead) + var(--i) * var(--step)) forwards;
+  }
+}
+@keyframes mdm-write {
+  from {
+    opacity: 0;
+    text-shadow: 0 0 0.35em rgb(214 179 111 / 0.9);
+  }
+  to {
+    opacity: 1;
+    text-shadow: 0 0 0 rgb(214 179 111 / 0);
+  }
+}
+@keyframes mdm-caret {
+  0%,
+  100% {
+    opacity: 1;
+  }
+}
+@keyframes mdm-caret-end {
+  0%,
+  30% {
+    opacity: 1;
+  }
+  31%,
+  55% {
+    opacity: 0;
+  }
+  56%,
+  82% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
   }
 }

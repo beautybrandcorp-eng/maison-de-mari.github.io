@@ -179,7 +179,13 @@ export function HeadingSmear() {
     const mouseOk = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
+    // WebGL нет (старый телефон, отключено в браузере) — заголовки остаются обычным текстом, страница не падает
+    let r: THREE.WebGLRenderer;
+    try {
+      r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
+    } catch {
+      return;
+    }
     r.setPixelRatio(dpr);
     r.setClearColor(0x000000, 0);
     r.autoClear = false;

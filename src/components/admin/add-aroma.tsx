@@ -1,23 +1,12 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { aromas } from "@/data/aromas";
+import { aromas, GENDER_LABEL, type Gender } from "@/data/aromas";
 import { slugify, sum, type Api, type AromaRowEx } from "./data";
+import { compressImage } from "./image";
 import { StaffBadge, useMe } from "./staff";
 
 const BRANDS = [...new Set(aromas.map((a) => a.brand))].sort((a, b) => a.localeCompare(b));
-
-/** Сжимаем фото в браузере: длинная сторона до 1400 px, формат WebP */
-async function toWebp(file: File): Promise<File> {
-  const bmp = await createImageBitmap(file);
-  const k = Math.min(1, 1400 / Math.max(bmp.width, bmp.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bmp.width * k);
-  c.height = Math.round(bmp.height * k);
-  c.getContext("2d")!.drawImage(bmp, 0, 0, c.width, c.height);
-  const blob = await new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error("webp"))), "image/webp", 0.86));
-  return new File([blob], "photo.webp", { type: "image/webp" });
-}
 
 /** Что редактируем: аромат сайта (правка поверх него) или аромат, добавленный через админку */
 export type EditTarget = {
@@ -27,6 +16,7 @@ export type EditTarget = {
   aroma: {
     brand: string;
     name: string;
+    gender: Gender;
     variants?: { label: string; price: number }[];
     usd?: { label: string; usd: number }[];
     bottle?: string;
@@ -35,10 +25,11 @@ export type EditTarget = {
     soldOut: boolean;
   };
   /** как в коде сайта — чтобы в базу шли только настоящие изменения */
-  original?: { brand: string; name: string; description: string };
+  original?: { brand: string; name: string; description: string; gender: Gender };
   onDone: () => void;
 };
 type Row = { label: string; price: string };
+const GENDERS: Gender[] = ["women", "men", "unisex"];
 
 const num = (s: string) => Number(String(s).replace(/[^\d]/g, "")) || 0;
 
@@ -80,6 +71,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
   const me = useMe();
   const [brand, setBrand] = useState(e0?.brand ?? "");
   const [name, setName] = useState(e0?.name ?? "");
+  // для кого: у нового аромата выбирают сами (на сайте от этого зависит раздел «Для женщин» / «Для мужчин»)
+  const [gender, setGender] = useState<Gender | null>(e0?.gender ?? null);
   const [mode, setMode] = useState<"sum" | "ask">(e0 && !e0.variants?.length ? "ask" : "sum");
   const [variants, setVariants] = useState<Row[]>(
     e0?.variants?.length ? e0.variants.map((v) => ({ label: v.label, price: String(v.price) })) : [{ label: "5 ml", price: "" }, { label: "10 ml", price: "" }],
@@ -112,6 +105,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     if (!brand.trim()) e.brand = "Укажите бренд, например «Creed».";
     if (!name.trim()) e.name = "Укажите название аромата.";
     if (taken) e.name = "Такой аромат уже есть. Добавьте концентрацию или выпуск в название: «Aventus Absolu».";
+    if (!gender) e.gender = "Выберите, для кого аромат: для женщин, для мужчин или унисекс.";
     if (mode === "sum" && !priced.length) e.price = "Укажите хотя бы один распив и цену в сумах.";
     if (mode === "sum" && variants.some((v) => v.label.trim() && v.price.trim() && !num(v.price))) e.price = "Цена — только цифры, например 225 000.";
     if (!desc.trim()) e.desc = "Напишите 1–2 предложения: ноты и характер.";
@@ -128,7 +122,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     }
     setState("saving");
     try {
-      const image = photoLocked ? null : photo?.file ? await api.upload(await toWebp(photo.file), "aromas") : (photo?.url ?? null);
+      const image = photoLocked ? null : photo?.file ? await api.upload(await compressImage(photo.file), "aromas") : (photo?.url ?? null);
       const o = edit?.original;
       const differs = (v: string, base?: string) => (o && v.trim() === base ? null : v.trim());
       const row = {
@@ -137,6 +131,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
         brand: differs(brand, o?.brand),
         name: differs(name, o?.name),
         description: differs(desc, o?.description),
+        // у аромата из кода сохраняем, только если поменяли
+        gender: o && gender === o.gender ? null : gender,
         image,
         variants: mode === "sum" ? priced.map((v) => ({ label: v.label.trim(), price: num(v.price) })) : null,
         bottle: bottle.trim() || null,
@@ -155,6 +151,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
       if (!edit) {
         setBrand("");
         setName("");
+        setGender(null);
         setVariants([{ label: "5 ml", price: "" }, { label: "10 ml", price: "" }]);
         setBottle("");
         setSoldOut(false);
@@ -185,7 +182,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     setState("saving");
     try {
       // правки убираем, а «скрыт» и наличие в архиве не трогаем: скрытый аромат после сброса остаётся скрытым
-      await api.saveAroma({ slug: edit.slug, extra: false, brand: null, name: null, description: null, image: null, variants: null, bottle: null, sold_out: false });
+      await api.saveAroma({ slug: edit.slug, extra: false, brand: null, name: null, gender: null, description: null, image: null, variants: null, bottle: null, sold_out: false });
       onSaved();
       edit.onDone();
     } catch {
@@ -242,6 +239,33 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
               <Field id="ap-name" label="Название" error={errors.name} hint={edit ? "Адрес страницы при правке не меняется." : slug ? `Адрес страницы: /aromat/?s=${slug}` : undefined}>
                 <input id="ap-name" className="a-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Aventus" aria-invalid={!!errors.name} />
               </Field>
+            </div>
+            {/* для кого: на сайте аромат попадёт в раздел «Для женщин» или «Для мужчин»; унисекс — в оба */}
+            <div>
+              <p id="ap-gender" className="mb-1.5 text-sm font-medium">
+                Для кого
+              </p>
+              <div className="grid grid-cols-3 gap-1.5 sm:max-w-md" role="radiogroup" aria-labelledby="ap-gender" aria-invalid={!!errors.gender}>
+                {GENDERS.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    role="radio"
+                    aria-checked={gender === g}
+                    onClick={() => setGender(g)}
+                    className={`a-tab min-h-11 rounded-full border px-2 text-sm text-[var(--a-muted)] ${errors.gender && !gender ? "border-[var(--a-rose)]" : "border-[var(--a-line)]"}`}
+                  >
+                    {GENDER_LABEL[g]}
+                  </button>
+                ))}
+              </div>
+              {errors.gender && !gender ? (
+                <p className="mt-1.5 text-xs text-[var(--a-rose)]" role="alert">
+                  {errors.gender}
+                </p>
+              ) : (
+                <p className="mt-1.5 text-xs text-[var(--a-muted)]">На сайте аромат попадёт в раздел «Для женщин» или «Для мужчин». Унисекс — в оба.</p>
+              )}
             </div>
           </Step>
 
@@ -411,6 +435,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
             <p className="mt-1 font-serif text-[1.15rem] leading-snug">{name || "Название аромата"}</p>
             <p className="mt-2 text-sm tabular-nums">{shownPrice}</p>
             {bottle.trim() ? <p className="mt-1 text-xs text-[#6e6357]">Флакон: {bottle.trim()}</p> : null}
+            {gender ? <p className="mt-1 text-xs text-[#6e6357]">{GENDER_LABEL[gender]}</p> : null}
             {desc.trim() ? <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-[#6e6357]">{desc.trim()}</p> : null}
           </div>
         </aside>
@@ -428,7 +453,10 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
                     <img src={r.image} alt="" className="size-11 rounded-lg bg-white object-contain" />
                   ) : null}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-[var(--a-muted)]">{r.brand}</span>
+                    <span className="block text-xs text-[var(--a-muted)]">
+                      {r.brand}
+                      {r.gender ? ` · ${GENDER_LABEL[r.gender].toLowerCase()}` : ""}
+                    </span>
                     <span className="block truncate">{r.name}</span>
                   </span>
                   <StaffBadge name={r.created_by} action="добавила" />

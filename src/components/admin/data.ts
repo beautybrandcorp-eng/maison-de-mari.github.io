@@ -1,8 +1,8 @@
 "use client";
 
 import { aromas } from "@/data/aromas";
-import type { AromaRow, NewsRow, OrderItem } from "@/lib/live";
-import { changePassword, rest, upload } from "@/lib/supabase";
+import type { AromaRow, NewsRow, OrderItem, StoryRow } from "@/lib/live";
+import { changePassword, removeUploads, rest, upload } from "@/lib/supabase";
 import { checkOfflinePassword, staffByName } from "./staff";
 
 /**
@@ -83,7 +83,15 @@ export type Api = {
   saveNews(row: Partial<NewsRow>): Promise<void>;
   deleteNews(id: string): Promise<void>;
   events(sinceIso: string): Promise<Event[]>;
-  upload(file: File, folder: string): Promise<string>;
+  /** истории на главной (все, и с вышедшим сроком) */
+  stories(): Promise<StoryRow[]>;
+  saveStory(row: Partial<StoryRow>): Promise<void>;
+  /** удалить историю вместе с её фото и видео */
+  deleteStory(row: StoryRow): Promise<void>;
+  /** загрузить фото или видео; onProgress — доля 0…1 */
+  upload(file: File, folder: string, onProgress?: (part: number) => void): Promise<string>;
+  /** удалить загруженные файлы (заменённые при правке истории) */
+  removeFiles(urls: string[]): Promise<void>;
   /** администратор: видит просьбы «Забыли пароль?» и ставит сотрудницам новые пароли */
   isOwner(): Promise<boolean>;
   /** сменить свой пароль (старый проверяется) */
@@ -117,7 +125,17 @@ export function liveApi(token: string, email: string): Api {
     deleteNews: (id) => r(`mdm_news?id=eq.${id}`, { method: "DELETE", headers: minimal }),
     events: (since) =>
       r<Event[]>(`mdm_events?select=created_at,kind,slug&created_at=gte.${encodeURIComponent(since)}&order=created_at.desc&limit=20000`).catch(() => []),
-    upload: (file, folder) => upload(file, token, folder),
+    stories: () => r<StoryRow[]>("mdm_stories?select=*&order=created_at.desc").catch(() => []),
+    saveStory: (row) =>
+      row.id
+        ? r(`mdm_stories?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify(row), headers: minimal })
+        : r("mdm_stories", { method: "POST", body: JSON.stringify(row), headers: minimal }),
+    deleteStory: async (row) => {
+      await r(`mdm_stories?id=eq.${row.id}`, { method: "DELETE", headers: minimal });
+      await removeUploads(storyFiles(row), token);
+    },
+    upload: (file, folder, onProgress) => upload(file, token, folder, onProgress),
+    removeFiles: (urls) => removeUploads(urls, token),
     // функций паролей может ещё не быть (старый mdm.sql) — тогда раздел просто без них
     isOwner: () => r<boolean>("rpc/am_owner", { method: "POST", body: "{}" }).catch(() => false),
     changePassword: (current, next) => changePassword(email, current, next),
@@ -228,6 +246,7 @@ export function demoApi(me: string): Api {
   let news: NewsRow[] = [
     { id: "demo-1", created_at: ago(48), tag: "Акция", title: "−10% на второй распив", text: "До конца недели: второй распив в заказе — со скидкой 10%.", img: null, href: "https://t.me/Maisondemari", published: true, updated_by: "Королева" },
   ];
+  let stories: StoryRow[] = [];
   // просьб о новом пароле без базы не бывает
   const requests: PasswordRequest[] = [];
   const events: Event[] = [];
@@ -282,7 +301,23 @@ export function demoApi(me: string): Api {
       news = news.filter((n) => n.id !== id);
     },
     events: (since) => wait(events.filter((e) => e.created_at >= since)),
-    upload: async (file) => URL.createObjectURL(file),
+    stories: () => wait(stories),
+    saveStory: async (row) => {
+      if (row.id) stories = stories.map((x) => (x.id === row.id ? { ...x, ...row, updated_by: me || null, updated_at: new Date().toISOString() } : x));
+      else
+        stories = [
+          { id: `demo-${Date.now()}`, created_at: new Date().toISOString(), title: "", slides: [], href: null, cta: null, published: true, expires_at: null, ...row, updated_by: me || null } as StoryRow,
+          ...stories,
+        ];
+    },
+    deleteStory: async (row) => {
+      stories = stories.filter((x) => x.id !== row.id);
+    },
+    upload: async (file, _folder, onProgress) => {
+      onProgress?.(1);
+      return URL.createObjectURL(file);
+    },
+    removeFiles: async () => {},
     isOwner: async () => staffByName(me)?.role === "Администратор",
     // пароли без базы хранить негде: текущий проверяем, но сменить можно только после подключения Supabase
     changePassword: async (current) => {
@@ -311,6 +346,9 @@ export function slugify(s: string) {
     .replace(/^-+|-+$/g, "")
     .slice(0, 80);
 }
+
+/** все файлы истории: фото, видео и кадры-обложки видео */
+export const storyFiles = (row: Pick<StoryRow, "slides">) => row.slides.flatMap((s) => [s.src, s.poster]).filter((u): u is string => !!u);
 
 export const sum = (n: number) => `${Math.round(n).toLocaleString("ru-RU").replace(/\s/g, " ")} сум`;
 export const when = (iso: string) =>

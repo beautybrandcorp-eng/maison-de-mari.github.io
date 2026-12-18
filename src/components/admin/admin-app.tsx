@@ -4,7 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { aromas } from "@/data/aromas";
-import { dropLiveCache, type NewsRow } from "@/lib/live";
+import { dropLiveCache, type NewsRow, type StoryRow } from "@/lib/live";
 import { currentSession, forgotPassword, isAdmin, myName, signIn, signOut, supabaseEnabled, type Session } from "@/lib/supabase";
 import { Account } from "./account";
 import { AddAroma } from "./add-aroma";
@@ -29,6 +29,7 @@ import {
   type ReviewStatus,
 } from "./data";
 import { NewsAdmin } from "./news-admin";
+import { cleanupStories, StoriesAdmin } from "./stories-admin";
 import { Receipts } from "./receipts";
 import { Avatar, MeContext, STAFF, StaffBadge, checkOfflinePassword, staffByLogin, staffByName, useMe, type Staff } from "./staff";
 
@@ -39,7 +40,7 @@ import { Avatar, MeContext, STAFF, StaffBadge, checkOfflinePassword, staffByLogi
  * пока ключи базы не заданы при сборке — открывается демо с примерными данными (ничего не сохраняется).
  */
 
-type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "aromas" | "add" | "archive" | "news" | "account";
+type Tab = "overview" | "analytics" | "orders" | "receipts" | "reviews" | "aromas" | "add" | "archive" | "stories" | "news" | "account";
 const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "overview", label: "Дашборд", icon: "M4 13h6V4H4v9Zm0 7h6v-5H4v5Zm10 0h6v-9h-6v9Zm0-16v5h6V4h-6Z" },
   { id: "analytics", label: "Аналитика", icon: "M4 20V10m6 10V4m6 16v-7m4 7H3" },
@@ -49,6 +50,7 @@ const TABS: { id: Tab; label: string; icon: string }[] = [
   { id: "aromas", label: "Ароматы", icon: "M10 3h4v3h-4zM8 6h8l1 3v10a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V9l1-3Z" },
   { id: "add", label: "Добавить аромат", icon: "M12 5v14M5 12h14" },
   { id: "archive", label: "Архив", icon: "M3.5 5h17v4h-17zM5 9v9.5a1.5 1.5 0 0 0 1.5 1.5h11a1.5 1.5 0 0 0 1.5-1.5V9M10 13h4" },
+  { id: "stories", label: "Истории", icon: "M12 3a9 9 0 1 1-6.36 2.64M3.5 9.5a9 9 0 0 1 1.1-2.4M12 8v8M8 12h8" },
   { id: "news", label: "Уведомления", icon: "M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15L6 16Zm4 4.5a2 2 0 0 0 4 0" },
   { id: "account", label: "Мой аккаунт", icon: "M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm-7.5 8.5a7.5 7.5 0 0 1 15 0" },
 ];
@@ -355,6 +357,7 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
   const [reviews, setReviews] = useState<Review[]>([]);
   const [rows, setRows] = useState<AromaRowEx[]>([]);
   const [news, setNews] = useState<NewsRow[]>([]);
+  const [stories, setStories] = useState<StoryRow[]>([]);
   const [owner, setOwner] = useState(false);
   const [pwRequests, setPwRequests] = useState<PasswordRequest[]>([]);
   const [loading, setLoading] = useState(true);
@@ -383,12 +386,14 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
     setError("");
     try {
       const since = new Date(Date.now() - 91 * 86400_000).toISOString();
-      const [o, r, e, a, n] = await Promise.all([api.orders(since), api.reviews(), api.events(since), api.aromaRows(), api.news()]);
+      const [o, r, e, a, n, st] = await Promise.all([api.orders(since), api.reviews(), api.events(since), api.aromaRows(), api.news(), api.stories()]);
       setOrders(o);
       setReviews(r);
       setEvents(e);
       setRows(a);
       setNews(n);
+      // истории, срок которых вышел больше недели назад, удаляются вместе с фото и видео
+      setStories(await cleanupStories(api, st));
       // администратор видит просьбы «Забыли пароль?» (значок у «Мой аккаунт»)
       const own = await api.isOwner();
       setOwner(own);
@@ -411,10 +416,11 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
   // после правок ароматов и уведомлений — сайт в этой вкладке сразу видит новое
   const changed = useCallback(() => {
     dropLiveCache();
-    void Promise.all([api.aromaRows(), api.news()])
-      .then(([a, n]) => {
+    void Promise.all([api.aromaRows(), api.news(), api.stories()])
+      .then(([a, n, st]) => {
         setRows(a);
         setNews(n);
+        setStories(st);
       })
       .catch(() => setError("Не удалось обновить список. Нажмите «Обновить»."));
   }, [api]);
@@ -536,6 +542,8 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
             <AddAroma api={api} rows={rows} onSaved={changed} />
           ) : tab === "archive" ? (
             <AromasArchive api={api} rows={rows} onChange={changed} onBack={() => go("aromas")} />
+          ) : tab === "stories" ? (
+            <StoriesAdmin api={api} stories={stories} onChange={changed} />
           ) : tab === "news" ? (
             <NewsAdmin api={api} news={news} onChange={changed} />
           ) : tab === "account" ? (

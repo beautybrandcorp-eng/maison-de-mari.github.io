@@ -3,18 +3,16 @@ import { HomeHero } from "@/components/ui/home-hero";
 import { FamilyShelf } from "@/components/ui/family-shelf";
 import { BrandWall } from "@/components/ui/brand-wall";
 import { SectionHead } from "@/components/ui/section-head";
-import { aromas } from "@/data/aromas";
+import { Stores } from "@/components/ui/stores";
 import { MANAGERS_TEXT } from "@/lib/contacts";
 
 /**
  * Главная — обычная страница бутика: первый экран (слоган, кнопки, арка с кадром 3D-витрины),
- * как заказать в три шага, бренды бутика и выбор по семейству ароматов.
+ * как заказать в три шага, бренды бутика, выбор по семейству ароматов и магазины в Ташкенте.
  * 3D-витрина — отдельная страница /vitrina, все полки — /aromaty.
  */
 // заголовок и описание — из layout.tsx; здесь только главный адрес страницы для поисковиков
 export const metadata: Metadata = { alternates: { canonical: "/" } };
-
-const BRANDS = [...new Set(aromas.map((a) => a.brand))].sort((a, b) => a.localeCompare(b, "en"));
 
 const STEPS = [
   { t: "Выберите аромат", d: "Загляните в каталог или на 3D-витрину — у каждого флакона указаны ноты, описание и цена." },
@@ -25,7 +23,7 @@ const STEPS = [
 export default function Home() {
   return (
     <main id="main" tabIndex={-1} className="outline-none">
-      <HomeHero count={aromas.length} brands={BRANDS.length} />
+      <HomeHero />
 
       {/* как заказать */}
       <section aria-labelledby="how-title" className="mx-auto max-w-[1280px] px-5 py-20 sm:px-8 sm:py-24">
@@ -52,6 +50,9 @@ export default function Home() {
 
       {/* выбор по семейству: арки-ниши, под ними ароматы выбранного */}
       <FamilyShelf />
+
+      {/* магазины в Ташкенте: адреса, карта и маршрут, часы работы, позвонить */}
+      <Stores />
     </main>
   );
 }

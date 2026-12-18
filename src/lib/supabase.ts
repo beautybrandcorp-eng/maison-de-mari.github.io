@@ -102,15 +102,33 @@ export const forgotPassword = (name: string) =>
 export const isAdmin = (token: string) => rest<boolean>("rpc/is_admin", { method: "POST", token, body: "{}" });
 export const myName = (token: string) => rest<string | null>("rpc/my_name", { method: "POST", token, body: "{}" }).catch(() => null);
 
-/** загрузить фото в публичную папку mdm-images; вернёт его адрес */
-export async function upload(file: File, token: string, folder: string): Promise<string> {
+/** загрузить фото или видео в публичную папку mdm-images; вернёт его адрес. onProgress — доля 0…1 (для видео) */
+export function upload(file: File, token: string, folder: string, onProgress?: (part: number) => void): Promise<string> {
   const ext = (file.name.split(".").pop() || "jpg").toLowerCase().replace(/[^a-z0-9]/g, "");
   const path = `${folder}/${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 7)}.${ext}`;
-  const res = await fetch(`${SB_URL}/storage/v1/object/mdm-images/${path}`, {
-    method: "POST",
-    headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, "Content-Type": file.type || "application/octet-stream", "x-upsert": "true" },
-    body: file,
+  // XMLHttpRequest, а не fetch: только он сообщает, сколько уже отправлено
+  return new Promise((resolve, reject) => {
+    const x = new XMLHttpRequest();
+    x.open("POST", `${SB_URL}/storage/v1/object/mdm-images/${path}`);
+    x.setRequestHeader("apikey", SB_KEY);
+    x.setRequestHeader("Authorization", `Bearer ${token}`);
+    x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
+    x.setRequestHeader("x-upsert", "true");
+    if (onProgress) x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
+    x.onload = () => (x.status < 300 ? resolve(`${SB_URL}/storage/v1/object/public/mdm-images/${path}`) : reject(new Error(`upload ${x.status}`)));
+    x.onerror = () => reject(new Error("upload network"));
+    x.send(file);
   });
-  if (!res.ok) throw new Error(`upload ${res.status}`);
-  return `${SB_URL}/storage/v1/object/public/mdm-images/${path}`;
+}
+
+/** удалить загруженные файлы (по их адресам) — когда историю удалили; чужие адреса пропускаем */
+export async function removeUploads(urls: string[], token: string): Promise<void> {
+  const base = `${SB_URL}/storage/v1/object/public/mdm-images/`;
+  const prefixes = urls.filter((u) => u.startsWith(base)).map((u) => u.slice(base.length));
+  if (!prefixes.length) return;
+  await fetch(`${SB_URL}/storage/v1/object/mdm-images`, {
+    method: "DELETE",
+    headers: { apikey: SB_KEY, Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ prefixes }),
+  }).catch(() => {});
 }

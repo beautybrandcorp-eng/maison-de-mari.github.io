@@ -368,3 +368,35 @@ on conflict (user_id) do update set name = excluded.name, is_owner = excluded.is
 -- Администратор сама забыла пароль: выполните здесь же, в SQL Editor, одну строку,
 -- вписав новый пароль (не короче 8 знаков) вместо НОВЫЙ-ПАРОЛЬ:
 --   update auth.users set encrypted_password = extensions.crypt('НОВЫЙ-ПАРОЛЬ', extensions.gen_salt('bf', 10)) where email = 'koroleva@maisondemari.uz';
+
+-- ——— истории на главной (как в Instagram): кружки под кнопками первого экрана ———
+-- одна история — кружок с подписью и слайдами (фото, видео или текст), необязательная кнопка-ссылка;
+-- показывается 24 или 48 часов (expires_at), потом сайт её не получает, а в админке она лежит со сроком «вышел»
+create table if not exists public.mdm_stories (
+  id          uuid primary key default gen_random_uuid(),
+  created_at  timestamptz not null default now(),
+  title       text not null check (char_length(title) between 1 and 24),
+  slides      jsonb not null check (jsonb_typeof(slides) = 'array' and jsonb_array_length(slides) between 1 and 20),
+  href        text check (char_length(href) <= 500),
+  cta         text check (char_length(cta) <= 30),
+  published   boolean not null default true,
+  expires_at  timestamptz,
+  updated_by  text,
+  updated_at  timestamptz
+);
+create index if not exists mdm_stories_created on public.mdm_stories (created_at desc);
+alter table public.mdm_stories enable row level security;
+drop policy if exists "mdm_stories: read live" on public.mdm_stories;
+create policy "mdm_stories: read live" on public.mdm_stories
+  for select to anon, authenticated using ((published and (expires_at is null or expires_at > now())) or public.is_admin());
+drop policy if exists "mdm_stories: admin write" on public.mdm_stories;
+create policy "mdm_stories: admin write" on public.mdm_stories
+  for all to authenticated using (public.is_admin()) with check (public.is_admin());
+grant select on public.mdm_stories to anon, authenticated;
+grant insert, update, delete on public.mdm_stories to authenticated;
+drop trigger if exists mdm_stories_stamp on public.mdm_stories;
+create trigger mdm_stories_stamp before insert or update on public.mdm_stories for each row execute function public.mdm_stamp();
+
+-- ——— для кого аромат: «Для женщин», «Для мужчин», «Унисекс» (разделы на полках /aromaty) ———
+-- у ароматов из кода пусто — берётся из кода сайта; заполнено — правка из админки
+alter table public.mdm_aromas add column if not exists gender text check (gender in ('women', 'men', 'unisex'));

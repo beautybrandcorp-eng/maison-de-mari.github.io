@@ -10,6 +10,7 @@ import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
 import { useReviews } from "@/lib/reviews";
 import { ORDER_TG as TG } from "@/lib/contacts";
+import { GENDER_LABEL } from "@/data/aromas";
 
 /**
  * Страница нового аромата из админки (/aromat/?s=slug): сайт статический, своей страницы у такого аромата нет —
@@ -73,6 +74,7 @@ export function ExtraAroma() {
           <FavHeart slug={a.slug} name={`${a.brand} ${a.name}`} className="-my-3" />
         </div>
         <h1 className="mt-3 font-serif text-[clamp(2.4rem,4.6vw,3.6rem)] leading-[1.02] text-ink">{a.name}</h1>
+        <p className="mt-2 font-serif text-[17px] italic text-soft">{GENDER_LABEL[a.gender].toLowerCase()}</p>
         {a.description.ru && <p className="mt-5 max-w-[36rem] text-[16px] leading-relaxed text-soft">{a.description.ru}</p>}
 
         {variant && (

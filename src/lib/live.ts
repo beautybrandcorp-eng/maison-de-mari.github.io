@@ -1,11 +1,11 @@
 "use client";
 
 import { useMemo, useSyncExternalStore } from "react";
-import { aromas, type AromaWithImages } from "@/data/aromas";
+import { aromas, type AromaWithImages, type Gender } from "@/data/aromas";
 import { rest, supabaseEnabled } from "./supabase";
 
 /**
- * Данные из админки на сайте (Supabase, таблицы mdm_*): правки цен и наличия, новые ароматы, уведомления.
+ * Данные из админки на сайте (Supabase, таблицы mdm_*): правки цен и наличия, новые ароматы, уведомления, истории.
  * Сайт статический: эти данные подтягиваются в браузере один раз за визит (кэш в sessionStorage на 5 минут).
  * Нет базы (ключи не заданы) или она недоступна — сайт работает как раньше, на данных из кода.
  * Здесь же — отправка заказа в базу и события для аналитики (без имён и телефонов).
@@ -22,6 +22,8 @@ export type AromaRow = {
   bottle: string | null;
   sold_out: boolean;
   published: boolean;
+  /** для кого: у ароматов из кода пусто — как в коде */
+  gender?: Gender | null;
   updated_by?: string | null;
   updated_at?: string | null;
   /** удалён в архив админки (30 дней), кто удалил; gone — удалён навсегда */
@@ -40,12 +42,28 @@ export type NewsRow = {
   published: boolean;
   updated_by?: string | null;
 };
+/** слайд истории: фото, видео или только текст (src пустой) */
+/** poster — кадр видео (для кружка и фона, пока видео грузится) */
+export type StorySlide = { src?: string | null; kind?: "img" | "video"; poster?: string | null; text?: string | null };
+/** история на главной (как в Instagram): кружок с подписью, слайды листаются сами; кнопка-ссылка — на всех слайдах */
+export type StoryRow = {
+  id: string;
+  created_at: string;
+  title: string;
+  slides: StorySlide[];
+  href: string | null;
+  cta: string | null;
+  published: boolean;
+  expires_at: string | null;
+  updated_by?: string | null;
+  updated_at?: string | null;
+};
 
 /** аромат с учётом админки: soldOut — «нет в наличии», photo — фото нового аромата, extra — его нет в коде */
 export type LiveAroma = AromaWithImages & { soldOut?: boolean; photo?: string; extra?: boolean };
 
-type Remote = { aromas: AromaRow[]; news: NewsRow[] };
-const CACHE = "mdm-live-2";
+type Remote = { aromas: AromaRow[]; news: NewsRow[]; stories: StoryRow[] };
+const CACHE = "mdm-live-4";
 const TTL = 5 * 60_000;
 let data: Remote | null = null;
 let started = false;
@@ -72,9 +90,11 @@ function load() {
     // правки ароматов из кода приходят все (и «скрыт», и «удалён» — чтобы их не показывать), новые — только опубликованные
     rest<AromaRow[]>("mdm_aromas?select=*", { signal }),
     rest<NewsRow[]>("mdm_news?select=*&published=eq.true&order=created_at.desc&limit=30", { signal }),
+    // истории: база сама отдаёт только опубликованные и не истёкшие; нет таблицы — просто без историй
+    rest<StoryRow[]>("mdm_stories?select=id,created_at,title,slides,href,cta,published,expires_at&order=created_at.desc&limit=30", { signal }).catch(() => []),
   ])
-    .then(([a, n]) => {
-      data = { aromas: a ?? [], news: n ?? [] };
+    .then(([a, n, st]) => {
+      data = { aromas: a ?? [], news: n ?? [], stories: st ?? [] };
       try {
         window.sessionStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d: data }));
       } catch {
@@ -84,7 +104,7 @@ function load() {
     })
     .catch(() => {
       // база недоступна — остаёмся на данных из кода (пустой ответ: витрины не ждут его бесконечно)
-      data = { aromas: [], news: [] };
+      data = { aromas: [], news: [], stories: [] };
       subs.forEach((f) => f());
     });
 }
@@ -139,6 +159,7 @@ export function applyRow(a: AromaWithImages, o?: AromaRow): LiveAroma {
     variants,
     price: variants?.length ? Math.min(...variants.map((v) => v.price)) : a.price,
     bottle: o.bottle ?? a.bottle,
+    gender: o.gender ?? a.gender,
     soldOut: o.sold_out,
   };
 }
@@ -149,6 +170,7 @@ export function rowToAroma(o: AromaRow): LiveAroma {
     slug: o.slug,
     brand: o.brand ?? "",
     name: o.name ?? o.slug,
+    gender: o.gender ?? "unisex",
     price: variants.length ? Math.min(...variants.map((v) => v.price)) : 0,
     variants: variants.length ? variants : undefined,
     bottle: o.bottle ?? undefined,
@@ -186,6 +208,14 @@ export function useAllAromas(): LiveAroma[] {
 /** уведомления из админки (новые сверху) */
 export function useLiveNews(): NewsRow[] {
   return useRemote()?.news ?? [];
+}
+
+const NO_STORIES: StoryRow[] = [];
+const unexpired = (list: StoryRow[], now = Date.now()) => list.filter((x) => x.slides?.length && (!x.expires_at || Date.parse(x.expires_at) > now));
+/** истории из админки (новые сверху); срок ещё раз проверяем здесь — кэш вкладки живёт 5 минут */
+export function useLiveStories(): StoryRow[] {
+  const r = useRemote();
+  return useMemo(() => unexpired(r?.stories ?? NO_STORIES), [r]);
 }
 
 /* ---------- в базу ---------- */

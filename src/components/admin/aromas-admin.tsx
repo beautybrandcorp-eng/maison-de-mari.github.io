@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
-import { aromas } from "@/data/aromas";
+import { aromas, GENDER_LABEL, type Gender } from "@/data/aromas";
 import { photoSrc } from "@/data/photos";
 import { AddAroma, type EditTarget } from "./add-aroma";
 import { sum, type Api, type AromaRowEx } from "./data";
@@ -12,6 +12,7 @@ type Item = {
   slug: string;
   brand: string;
   name: string;
+  gender: Gender;
   image: string;
   variants?: { label: string; price: number }[];
   usd?: { label: string; usd: number }[];
@@ -23,10 +24,10 @@ type Item = {
   hidden?: boolean;
   by?: string | null;
   createdBy?: string | null;
-  original?: { brand: string; name: string; description: string };
+  original?: { brand: string; name: string; description: string; gender: Gender };
 };
 
-type Show = "all" | "stock" | "sold" | "hidden" | "edited" | "admin";
+type Show = "all" | "stock" | "sold" | "hidden" | "edited" | "admin" | Gender;
 const SHOW: [Show, string][] = [
   ["all", "Все ароматы"],
   ["stock", "В наличии"],
@@ -34,12 +35,15 @@ const SHOW: [Show, string][] = [
   ["hidden", "Скрытые"],
   ["edited", "Изменённые"],
   ["admin", "Из админки"],
+  ["women", GENDER_LABEL.women],
+  ["men", GENDER_LABEL.men],
+  ["unisex", GENDER_LABEL.unisex],
 ];
 
 /** в архиве или удалён навсегда — в списке ароматов не показываем */
 export const archived = (r?: AromaRowEx) => !!r && (!!r.deleted_at || !!r.gone);
 /** строка меняет сам аромат (цены, название, наличие…), а не только скрывает его */
-const changes = (r: AromaRowEx) => !!(r.brand || r.name || r.description || r.image || r.variants?.length || r.bottle || r.sold_out);
+const changes = (r: AromaRowEx) => !!(r.brand || r.name || r.description || r.image || r.variants?.length || r.bottle || r.sold_out || r.gender);
 
 const I = {
   edit: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Zm9.5-13.5 4 4",
@@ -78,14 +82,15 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
     const catalog = aromas.flatMap((a): Item[] => {
       const r = by.get(a.slug);
       if (archived(r)) return [];
-      const original = { brand: a.brand, name: a.name, description: a.description.ru };
-      const base: Item = { slug: a.slug, brand: a.brand, name: a.name, image: photoSrc(a.slug), variants: a.variants, usd: a.usd, bottle: a.bottle, description: a.description.ru, soldOut: false, origin: "catalog", original };
+      const original = { brand: a.brand, name: a.name, description: a.description.ru, gender: a.gender };
+      const base: Item = { slug: a.slug, brand: a.brand, name: a.name, gender: a.gender, image: photoSrc(a.slug), variants: a.variants, usd: a.usd, bottle: a.bottle, description: a.description.ru, soldOut: false, origin: "catalog", original };
       if (!r) return [base];
       return [
         {
           ...base,
           brand: r.brand ?? a.brand,
           name: r.name ?? a.name,
+          gender: r.gender ?? a.gender,
           description: r.description ?? a.description.ru,
           variants: r.variants?.length ? r.variants : a.variants,
           bottle: r.bottle ?? a.bottle,
@@ -104,6 +109,7 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
           slug: r.slug,
           brand: r.brand ?? "",
           name: r.name ?? r.slug,
+          gender: r.gender ?? "unisex",
           image: r.image ?? "",
           variants: r.variants ?? undefined,
           bottle: r.bottle ?? undefined,
@@ -123,7 +129,7 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
     const query = q.trim().toLowerCase();
     return all.filter(
       (p) =>
-        (show === "all" || (show === "stock" && !p.soldOut) || (show === "sold" && p.soldOut) || (show === "hidden" && p.hidden) || p.origin === show) &&
+        (show === "all" || (show === "stock" && !p.soldOut) || (show === "sold" && p.soldOut) || (show === "hidden" && p.hidden) || p.origin === show || p.gender === show) &&
         (!query || `${p.brand} ${p.name}`.toLowerCase().includes(query)),
     );
   }, [q, show, all]);
@@ -135,7 +141,7 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
       slug: p.slug,
       isCatalog: p.origin !== "admin",
       hasEdit: p.origin === "edited",
-      aroma: { brand: p.brand, name: p.name, variants: p.variants, usd: p.usd, bottle: p.bottle, description: p.description, image: p.image, soldOut: p.soldOut },
+      aroma: { brand: p.brand, name: p.name, gender: p.gender, variants: p.variants, usd: p.usd, bottle: p.bottle, description: p.description, image: p.image, soldOut: p.soldOut },
       original: p.original,
       onDone: () => setEditing(null),
     });
@@ -249,7 +255,9 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
               <div className="flex gap-3">
                 {thumb(p, "size-14")}
                 <div className="min-w-0 flex-1">
-                  <p className="truncate text-xs text-[var(--a-muted)]">{p.brand}</p>
+                  <p className="truncate text-xs text-[var(--a-muted)]">
+                    {p.brand} · {GENDER_LABEL[p.gender].toLowerCase()}
+                  </p>
                   <p className="truncate font-medium">{p.name}</p>
                   <p className="a-num mt-1 text-sm leading-snug">
                     {price(p).map((l) => (
@@ -305,7 +313,9 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
                   <div className="flex items-center gap-3">
                     {thumb(p, "size-11")}
                     <span className={`min-w-0 ${p.hidden ? "opacity-60" : ""}`}>
-                      <span className="block text-xs text-[var(--a-muted)]">{p.brand}</span>
+                      <span className="block text-xs text-[var(--a-muted)]">
+                        {p.brand} · {GENDER_LABEL[p.gender].toLowerCase()}
+                      </span>
                       <span className="block truncate">{p.name}</span>
                     </span>
                     <span className="flex flex-wrap items-center gap-1.5">{marks(p)}</span>

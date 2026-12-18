@@ -66,7 +66,13 @@ export function ReliefPaper({ className = "" }: { className?: string }) {
     const el = ref.current;
     if (!el) return;
 
-    const renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "low-power" });
+    // WebGL нет — фон остаётся цветом страницы, страница не падает
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: false, powerPreference: "low-power" });
+    } catch {
+      return;
+    }
     // картинка видна вся — рисуем чётко (до 2×)
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     renderer.setPixelRatio(dpr);

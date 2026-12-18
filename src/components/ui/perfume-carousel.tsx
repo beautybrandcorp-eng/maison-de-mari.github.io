@@ -131,13 +131,19 @@ export function PerfumeCarousel({
     const el = host.current;
     // стол собираем, когда правки из админки уже пришли — иначе пришлось бы пересобирать его без скрытых флаконов
     if (!el || !tierRef.current || !glass || !loaded) return;
-    const g = new GlassRing(
-      el,
-      glass,
-      { onFront, onPick: pick, onEmpty: close, onReady: () => setReady(true), onSlow: () => quality.reportSlow() },
-      BASE,
-      tierRef.current === "lite",
-    );
+    // WebGL нет (старый телефон, отключено в браузере) — стола не будет, стрелки листают подпись (turn ниже)
+    let g: GlassRing;
+    try {
+      g = new GlassRing(
+        el,
+        glass,
+        { onFront, onPick: pick, onEmpty: close, onReady: () => setReady(true), onSlow: () => quality.reportSlow() },
+        BASE,
+        tierRef.current === "lite",
+      );
+    } catch {
+      return;
+    }
     ring.current = g;
     return () => {
       g.dispose();
@@ -157,10 +163,15 @@ export function PerfumeCarousel({
     return () => window.removeEventListener("keydown", key);
   }, [close]);
 
+  // повернуть стол; если 3D нет — просто следующий аромат в подписи
+  const turn = (d: 1 | -1) => {
+    if (ring.current) ring.current.turn(d);
+    else if (items.length) setFront((x) => (x + d + items.length) % items.length);
+  };
   const onKey = (e: React.KeyboardEvent) => {
     if (sel !== null || (e.target as HTMLElement).closest("[data-card]")) return;
-    if (e.key === "ArrowRight") ring.current?.turn(1);
-    else if (e.key === "ArrowLeft") ring.current?.turn(-1);
+    if (e.key === "ArrowRight") turn(1);
+    else if (e.key === "ArrowLeft") turn(-1);
     else return;
     e.preventDefault();
   };
@@ -249,7 +260,7 @@ export function PerfumeCarousel({
         />
         <div className="flex w-full max-w-xl items-center justify-between gap-3">
           <div className={`transition-opacity duration-500 ${inside ? "pointer-events-none opacity-0" : ""}`}>
-            <Arrow dir={-1} onClick={() => ring.current?.turn(-1)} />
+            <Arrow dir={-1} onClick={() => turn(-1)} />
           </div>
           <button
             ref={frontBtn}
@@ -282,7 +293,7 @@ export function PerfumeCarousel({
             </AnimatePresence>
           </button>
           <div className={`transition-opacity duration-500 ${inside ? "pointer-events-none opacity-0" : ""}`}>
-            <Arrow dir={1} onClick={() => ring.current?.turn(1)} />
+            <Arrow dir={1} onClick={() => turn(1)} />
           </div>
         </div>
         <p className="mt-3 text-balance text-[10.5px] font-medium uppercase tracking-[0.14em] text-soft sm:text-[11px] sm:tracking-[0.24em]">

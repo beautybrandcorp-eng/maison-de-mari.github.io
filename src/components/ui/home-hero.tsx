@@ -3,10 +3,10 @@
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useRef, useState } from "react";
 import { useHidden, useLiveLoaded } from "@/lib/live";
 import { quality, useQuality } from "@/lib/quality";
-import { HeroStats } from "./hero-stats";
+import { HeroStories } from "./hero-stories";
 
 /**
  * Первый экран главной — обычная страница бутика: слева слоган, что продаём и две кнопки,
@@ -15,8 +15,10 @@ import { HeroStats } from "./hero-stats";
  */
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
 const EASE = [0.22, 1, 0.36, 1] as const;
+const LINE = "Любовь нельзя увидеть, её можно только почувствовать.";
+const ACCENT = "Как аромат.";
 
-export function HomeHero({ count, brands }: { count: number; brands: number }) {
+export function HomeHero() {
   const reduce = useReducedMotion();
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
@@ -42,25 +44,28 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
     let ring: { dispose(): void; setLite(l: boolean): void } | null = null;
     let gone = false;
     const start = () =>
-      import("./hero-ring").then(({ mountHeroRing, heroRing }) => {
-        if (gone) return;
-        const { ring: specs, slugs } = heroRing(new Set(offKey ? offKey.split(",") : []));
-        ring = mountHeroRing(
-          el,
-          specs,
-          {
-            onFront: () => {},
-            // нажали на флакон — его страница
-            onPick: (i) => router.push(`/aromaty/${slugs[i]}/`),
-            onEmpty: () => {},
-            onReady: () => setReady(true),
-            onSlow: () => quality.reportSlow(),
-          },
-          BASE,
-          tierRef.current === "lite",
-        );
-        liteRef.current = (l) => ring?.setLite(l);
-      });
+      import("./hero-ring")
+        .then(({ mountHeroRing, heroRing }) => {
+          if (gone) return;
+          const { ring: specs, slugs } = heroRing(new Set(offKey ? offKey.split(",") : []));
+          ring = mountHeroRing(
+            el,
+            specs,
+            {
+              onFront: () => {},
+              // нажали на флакон — его страница
+              onPick: (i) => router.push(`/aromaty/${slugs[i]}/`),
+              onEmpty: () => {},
+              onReady: () => setReady(true),
+              onSlow: () => quality.reportSlow(),
+            },
+            BASE,
+            tierRef.current === "lite",
+          );
+          liteRef.current = (l) => ring?.setLite(l);
+        })
+        // WebGL нет (старый телефон, отключено в браузере) или файл не загрузился — остаётся кадр стола, страница не падает
+        .catch(() => {});
     const idle = window.requestIdleCallback?.(start, { timeout: 1500 }) ?? window.setTimeout(start, 400);
     return () => {
       gone = true;
@@ -88,9 +93,19 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
           <motion.p {...rise(0)} className="text-[11px] font-medium uppercase tracking-[0.32em] text-soft">
             Парфюмерный бутик · Ташкент
           </motion.p>
-          <motion.h1 {...rise(1)} className="mt-6 font-serif text-[clamp(2.4rem,5.4vw,4.4rem)] font-light leading-[1.04] text-ink text-balance">
-            Любовь нельзя увидеть — её можно только почувствовать. <em className="text-gold">Как аромат.</em>
-          </motion.h1>
+          {/* заголовок «пишется» при открытии: буквы по очереди, за ними золотая каретка (globals.css, .mdm-write) */}
+          <h1
+            aria-label={`${LINE} ${ACCENT}`}
+            style={{ "--lead": "420ms", "--step": "44ms" } as React.CSSProperties}
+            className="mt-6 font-serif text-[clamp(2.4rem,5.4vw,4.4rem)] font-light leading-[1.04] text-ink text-balance"
+          >
+            <span aria-hidden>
+              <Written text={LINE} />{" "}
+              <em className="text-gold">
+                <Written text={ACCENT} start={Array.from(LINE).length + 1} end />
+              </em>
+            </span>
+          </h1>
           <motion.p {...rise(2)} className="mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-soft lg:mx-0">
             Распив 5 и 10 мл и полные флаконы: Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Заказы — в Telegram.
           </motion.p>
@@ -116,7 +131,8 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
             </Link>
           </motion.div>
 
-          <HeroStats count={count} brands={brands} delay={0.55} />
+          {/* истории бутика (как в Instagram): новинки, акции, реклама — выкладываются из админки */}
+          <HeroStories delay={0.55} />
         </div>
 
         {/* круглый стол витрины — без рамки, прямо на фоне страницы; под ним кнопка во всю витрину.
@@ -162,4 +178,37 @@ export function HomeHero({ count, brands }: { count: number; brands: number }) {
       </section>
     </div>
   );
+}
+
+/**
+ * Надпись, которая «пишется»: каждая буква — отдельный span со своим номером (--i), анимация — в globals.css (.mdm-write).
+ * Слова не рвутся посередине; пробел тоже занимает шаг — между словами короткая пауза, каретка в это время
+ * стоит за последней буквой слова (--c: 2). end — за самой последней буквой каретка мигает и гаснет.
+ */
+function Written({ text, start = 0, end = false }: { text: string; start?: number; end?: boolean }) {
+  const words = text.split(" ");
+  let i = start;
+  return words.map((w, wi) => {
+    const chars = Array.from(w);
+    const lastWord = wi === words.length - 1;
+    const word = (
+      <Fragment key={wi}>
+        <span className="whitespace-nowrap">
+          {chars.map((ch, ci) => {
+            const k = i++;
+            const tail = ci === chars.length - 1;
+            const last = end && lastWord && tail;
+            return (
+              <span key={ci} className="mdm-write" data-end={last ? "" : undefined} style={{ "--i": k, "--c": tail && !last ? 2 : 1 } as React.CSSProperties}>
+                {ch}
+              </span>
+            );
+          })}
+        </span>
+        {lastWord ? null : " "}
+      </Fragment>
+    );
+    i++; // пробел
+    return word;
+  });
 }

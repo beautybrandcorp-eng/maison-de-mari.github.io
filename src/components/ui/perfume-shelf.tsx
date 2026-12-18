@@ -7,15 +7,18 @@
  * оборот (перёд → бок → спина → перёд, по нашим фото сбоку и сзади). Его можно крутить пальцем: пока
  * держишь — 1:1, отпустил — докручивается с той же скоростью и встаёт лицом. Назад или Escape — флакон
  * возвращается на своё место. Пружины без отскока, при «уменьшить движение» — простое проявление.
+ * Сверху — выбор «Для женщин / Для мужчин / Унисекс» (унисекс есть и в женских, и в мужских); ароматы, добавленные
+ * через админку, стоят первой полкой «Новые поступления» и открываются своей страницей.
  */
 
+import Link from "next/link";
 import { setCovered } from "@/lib/cover";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore, type PointerEvent as ReactPointerEvent } from "react";
 import { RevealText } from "./reveal-text";
 import { SectionHead } from "./section-head";
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
 import { ChevronLeft, Minus, Plus } from "lucide-react";
-import { aromas as ALL, FRONT_ONLY, minSum, minUsd, type AromaWithImages } from "@/data/aromas";
+import { aromas as ALL, FRONT_ONLY, GENDER_LABEL, minSum, minUsd, type AromaWithImages, type Gender } from "@/data/aromas";
 import { PHOTO, photoSrc, thumbSrc } from "@/data/photos";
 import { DETAILS, NOTE, type Note } from "@/data/notes";
 import { MOODS, MOOD_OF, MOOD_TITLE } from "@/data/moods";
@@ -70,6 +73,16 @@ const spread = <T,>(xs: T[], per: number) => {
   }
   return out;
 };
+/** для кого: «Все», «Для женщин», «Для мужчин», «Унисекс» */
+type Who = "all" | Gender;
+const WHO: [Who, string][] = [["all", "Все"], ["women", GENDER_LABEL.women], ["men", GENDER_LABEL.men], ["unisex", GENDER_LABEL.unisex]];
+/** унисекс показываем и в женских, и в мужских */
+const fits = (who: Who, g: Gender) => who === "all" || g === who || (who !== "unisex" && g === "unisex");
+const aromasWord = (n: number) => {
+  const d = n % 10, h = n % 100;
+  return d === 1 && h !== 11 ? "аромат" : d >= 2 && d <= 4 && (h < 12 || h > 14) ? "аромата" : "ароматов";
+};
+
 /** место флакона на полке — как в полном ряду; неполный ряд стоит по центру полки */
 const SLOT = "w-[calc((100%_-_2rem)/3)] shrink-0 sm:w-[calc((100%_-_6rem)/4)]";
 
@@ -113,9 +126,13 @@ export function PerfumeShelf({ items: all = ALL, initial = null }: { items?: Aro
   const root = useRef<HTMLElement>(null);
   // скрытые и удалённые в админке ароматы на полках не стоят
   const off = useHidden();
-  const items = useMemo(() => all.filter((a) => !off.has(a.slug)), [all, off]);
-  // цены и наличие с правками из админки
+  // цены, наличие и «для кого» — с правками из админки
   const live = useLiveMap();
+  const [who, setWho] = useState<Who>("all");
+  const items = useMemo(() => all.filter((a) => !off.has(a.slug)), [all, off]);
+  const shown = useMemo(() => items.filter((a) => fits(who, (live.get(a.slug) ?? a).gender)), [items, who, live]);
+  // добавленные через админку — своя полка «Новые поступления» (скрытые и удалённые сюда не попадают)
+  const extras = useMemo(() => [...live.values()].filter((a) => a.extra && fits(who, a.gender)), [live, who]);
   const price = (a: AromaWithImages) => {
     const l: LiveAroma = live.get(a.slug) ?? a;
     return l.soldOut ? "нет в наличии" : priceFrom(l);
@@ -147,8 +164,9 @@ export function PerfumeShelf({ items: all = ALL, initial = null }: { items?: Aro
       });
       return () => mm.revert();
     },
-    // ряды перестраиваются при смене числа флаконов на полке (телефон ↔ планшет) — анимации заводятся заново
-    { scope: root, dependencies: [per], revertOnUpdate: true },
+    // ряды перестраиваются при смене числа флаконов на полке (телефон ↔ планшет) и при выборе «для кого» —
+    // анимации заводятся заново: видимые полки снова проявляются с новыми флаконами
+    { scope: root, dependencies: [per, who, extras.length], revertOnUpdate: true },
   );
   const [openId, setOpenId] = useState<string | null>(initial);
   // адрес в строке браузера — у открытого аромата свой (им можно поделиться), закрыли — снова все ароматы
@@ -185,10 +203,86 @@ export function PerfumeShelf({ items: all = ALL, initial = null }: { items?: Aro
       <LayoutGroup>
         <div className="mx-auto w-full max-w-[1100px] px-4 pt-20 pb-16 sm:px-6">
           {/* полки — своя страница (/aromaty), поэтому главный заголовок страницы; «Витрина» — это 3D-страница /vitrina */}
-          <SectionHead as={ownPage ? "h2" : "h1"} id="shelf-title" eyebrow="Полки по настроению" title="Ароматы" className="mb-14" />
+          <SectionHead as={ownPage ? "h2" : "h1"} id="shelf-title" eyebrow="Полки по настроению" title="Ароматы" className="mb-8" />
+
+          {/* для кого: ползунок-подложка переезжает к выбранному; унисекс — и в женских, и в мужских */}
+          <div className="mb-14 flex flex-col items-center gap-3">
+            <div role="group" aria-label="Для кого" className="inline-flex max-w-full rounded-full bg-card/70 p-1 ring-1 ring-ink/12 backdrop-blur-sm">
+              {WHO.map(([k, label]) => {
+                const on = who === k;
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setWho(k)}
+                    className={`relative min-h-11 whitespace-nowrap rounded-full px-3 text-[13px] font-medium transition-colors duration-300 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:px-6 sm:text-[14px] ${
+                      on ? "text-night" : "text-ink/70 hover:text-ink"
+                    }`}
+                  >
+                    {on && <motion.span layoutId="shelf-who" aria-hidden className="absolute inset-0 rounded-full bg-ink" transition={SPRING} />}
+                    <span className="relative">{label}</span>
+                  </button>
+                );
+              })}
+            </div>
+            <p aria-live="polite" className="text-[11px] font-medium uppercase tracking-[0.24em] text-soft">
+              {shown.length + extras.length} {aromasWord(shown.length + extras.length)}
+            </p>
+          </div>
+
+          {extras.length ? (
+            <div id="mood-new" className="mb-6 scroll-mt-24">
+              <h2 className="mb-6 flex items-center gap-4 text-[11px] font-medium uppercase tracking-[0.3em] text-gold">
+                <RevealText text="Новые поступления" stagger={0.1} />
+                <span aria-hidden className="h-px flex-1 bg-gold/40" />
+              </h2>
+              {spread(extras, per).map((row, r) => (
+                <div key={r} data-shelf-row className="relative mb-14">
+                  <ul className="relative z-10 flex items-end justify-center gap-4 px-3 sm:gap-8 sm:px-8">
+                    {row.map((a) => (
+                      <li key={a.slug} data-shelf-bottle className={`flex flex-col items-center ${SLOT}`}>
+                        {/* аромат из админки — одно фото; открывается своей страницей */}
+                        <motion.div whileHover={{ y: -6 }} transition={SPRING} className="w-full max-w-[170px]">
+                          <Link
+                            href={`/aromat/?s=${encodeURIComponent(a.slug)}`}
+                            aria-label={`${a.brand} ${a.name}, ${price(a)}`}
+                            className="relative block aspect-[2/3] w-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-gold"
+                          >
+                            {a.photo ? (
+                              // eslint-disable-next-line @next/next/no-img-element -- фото из админки (Supabase)
+                              <img
+                                src={a.photo}
+                                alt=""
+                                loading="lazy"
+                                decoding="async"
+                                draggable={false}
+                                // светлый фон фото растворяется в стене (multiply); в тёмной теме — фото как есть
+                                className="absolute inset-0 size-full rounded-xl object-contain object-bottom mix-blend-multiply dark:mix-blend-normal"
+                              />
+                            ) : null}
+                          </Link>
+                        </motion.div>
+                      </li>
+                    ))}
+                  </ul>
+                  <GlassShelf />
+                  <div className="mt-6 flex justify-center gap-4 px-3 sm:gap-8 sm:px-8">
+                    {row.map((a) => (
+                      <div key={a.slug} data-shelf-label className={`min-w-0 text-center ${SLOT}`}>
+                        <div className="line-clamp-2 text-[10px] font-medium uppercase leading-snug tracking-[0.14em] text-gold sm:truncate sm:text-[11px] sm:tracking-[0.2em]">{a.brand}</div>
+                        <div className="mt-1 line-clamp-2 font-serif text-[16px] leading-tight sm:line-clamp-1 sm:text-[19px]">{a.name}</div>
+                        <div className="mt-0.5 text-[12px] text-soft tabular-nums sm:text-[13px]">{price(a)}</div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </div>
+          ) : null}
 
           {MOODS.map((mood) => {
-            const list = items.filter((a) => MOOD_OF[a.slug] === mood);
+            const list = shown.filter((a) => MOOD_OF[a.slug] === mood);
             if (!list.length) return null;
             return (
               <div key={mood} id={`mood-${mood}`} className="mb-6 scroll-mt-24">
@@ -570,11 +664,10 @@ function AromaPage({ a: base, main, onClose }: { a: AromaWithImages; main: boole
             <FavHeart slug={a.slug} name={`${a.brand} ${a.name}`} className="-my-3" />
           </motion.div>
           <RevealText as={main ? "h1" : "h2"} text={a.name} inView={false} ink inkTime={3} delay={0.3} className="mt-3 font-serif text-[clamp(2.4rem,4.6vw,3.6rem)] font-normal leading-[1.02] tracking-[-0.01em]" />
-          {(d?.conc || d) && (
-            <motion.p variants={pageItem} className="mt-2 font-serif text-[17px] italic text-soft">
-              {[d?.conc, d?.family.ru].filter(Boolean).join(" · ")}
-            </motion.p>
-          )}
+          {/* концентрация, семейство и для кого: «Eau de Parfum · цветочный · для женщин» */}
+          <motion.p variants={pageItem} className="mt-2 font-serif text-[17px] italic text-soft">
+            {[d?.conc, d?.family.ru, GENDER_LABEL[a.gender].toLowerCase()].filter(Boolean).join(" · ")}
+          </motion.p>
 
           <motion.span variants={pageLine} aria-hidden className="mt-7 block h-px w-full origin-left bg-[linear-gradient(to_right,var(--color-gold),color-mix(in_srgb,var(--color-gold)_10%,transparent))] opacity-60" />
 

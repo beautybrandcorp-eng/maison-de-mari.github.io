@@ -6,10 +6,15 @@
  */
 import images from "./images.json";
 
+/** для кого аромат: на полках /aromaty — разделы «Для женщин» и «Для мужчин» (унисекс — в обоих) */
+export type Gender = "women" | "men" | "unisex";
+export const GENDER_LABEL: Record<Gender, string> = { women: "Для женщин", men: "Для мужчин", unisex: "Унисекс" };
+
 export type Aroma = {
   slug: string;
   brand: string;
   name: string;
+  gender: Gender;
   /** Цена распива (минимальная), сум; у флаконов под заказ — 0 */
   price: number;
   variants?: { label: string; price: number }[];
@@ -31,6 +36,7 @@ const list: Aroma[] = [
     slug: "louis-vuitton-moon-tale",
     brand: "Louis Vuitton",
     name: "Moon Tale",
+    gender: "unisex",
     price: 360_000,
     variants: ml(360_000, 720_000),
     bottle: "100 ml — 550 $",
@@ -44,6 +50,7 @@ const list: Aroma[] = [
     slug: "orto-parisi-boccanera",
     brand: "Orto Parisi",
     name: "Boccanera",
+    gender: "unisex",
     price: 470_000,
     variants: ml(470_000),
     description: {
@@ -56,6 +63,7 @@ const list: Aroma[] = [
     slug: "maison-crivelli-cuir-infrarouge",
     brand: "Maison Crivelli",
     name: "Cuir Infrarouge",
+    gender: "unisex",
     price: 375_000,
     variants: ml(375_000, 750_000),
     description: {
@@ -68,6 +76,7 @@ const list: Aroma[] = [
     slug: "creed-spring-flower",
     brand: "Creed",
     name: "Spring Flower",
+    gender: "women",
     price: 225_000,
     variants: ml(225_000, 450_000),
     description: {
@@ -80,6 +89,7 @@ const list: Aroma[] = [
     slug: "versace-cedrat-de-diamante",
     brand: "Versace",
     name: "Cédrat de Diamante",
+    gender: "unisex",
     price: 235_000,
     variants: ml(235_000, 470_000),
     description: {
@@ -92,6 +102,7 @@ const list: Aroma[] = [
     slug: "gritti-tutu",
     brand: "Gritti",
     name: "Tutù",
+    gender: "women",
     price: 130_000,
     variants: ml(130_000, 260_000),
     bottle: "100 ml — 195 $",
@@ -105,6 +116,7 @@ const list: Aroma[] = [
     slug: "ysl-libre-berry-crush",
     brand: "YSL",
     name: "Libre Berry Crush",
+    gender: "women",
     price: 195_000,
     variants: ml(195_000, 390_000),
     description: {
@@ -117,6 +129,7 @@ const list: Aroma[] = [
     slug: "byredo-animalique",
     brand: "Byredo",
     name: "Animalique",
+    gender: "unisex",
     price: 195_000,
     variants: ml(195_000, 390_000),
     bottle: "Флакон — 250 $",
@@ -130,6 +143,7 @@ const list: Aroma[] = [
     slug: "louis-vuitton-lv-lovers",
     brand: "Louis Vuitton",
     name: "LV Lovers",
+    gender: "men",
     price: 325_000,
     variants: ml(325_000, 650_000),
     bottle: "100 ml — 440 $",
@@ -143,6 +157,7 @@ const list: Aroma[] = [
     slug: "bvlgari-le-gemme-tygar",
     brand: "Bvlgari",
     name: "Le Gemme Tygar",
+    gender: "men",
     price: 260_000,
     variants: ml(260_000, 520_000),
     bottle: "60 ml — 320 $",
@@ -156,6 +171,7 @@ const list: Aroma[] = [
     slug: "parfums-de-marly-althair",
     brand: "Parfums de Marly",
     name: "Althaïr",
+    gender: "men",
     price: 125_000,
     variants: ml(125_000, 250_000),
     description: {
@@ -168,6 +184,7 @@ const list: Aroma[] = [
     slug: "reservation-riviera-californienne",
     brand: "Riviera Californienne",
     name: "Reservation",
+    gender: "unisex",
     price: 300_000,
     variants: ml(300_000, 600_000),
     bottle: "100 ml — 470 $",
@@ -181,6 +198,7 @@ const list: Aroma[] = [
     slug: "phlur-vanilla-skin",
     brand: "Phlur",
     name: "Vanilla Skin",
+    gender: "women",
     price: 165_000,
     variants: ml(165_000, 330_000),
     bottle: "Флакон — 210 $",
@@ -194,6 +212,7 @@ const list: Aroma[] = [
     slug: "zielinski-rozen-tobacco-cedarwood-pepper",
     brand: "Zielinski & Rozen",
     name: "Tobacco, Cedarwood & Pepper",
+    gender: "unisex",
     price: 180_000,
     variants: ml(180_000, 360_000),
     bottle: "50 ml — 170 $",
@@ -207,6 +226,7 @@ const list: Aroma[] = [
     slug: "zielinski-rozen-bergamot-green-tea-sandalwood",
     brand: "Zielinski & Rozen",
     name: "Bergamot, Green Tea & Sandalwood",
+    gender: "unisex",
     price: 180_000,
     variants: ml(180_000, 360_000),
     bottle: "50 ml — 170 $",
@@ -220,6 +240,7 @@ const list: Aroma[] = [
     slug: "essential-parfums-bois-imperial",
     brand: "Essential Parfums",
     name: "Bois Impérial",
+    gender: "unisex",
     price: 130_000,
     variants: [...ml(130_000, 260_000), { label: "100 ml", price: 1_900_000 }],
     description: {
@@ -233,6 +254,7 @@ const list: Aroma[] = [
     slug: "tom-ford-tobacco-vanille",
     brand: "Tom Ford",
     name: "Tobacco Vanille",
+    gender: "unisex",
     price: 0,
     usd: [{ label: "50 ml", usd: 260 }, { label: "100 ml", usd: 310 }],
     description: {
@@ -245,6 +267,7 @@ const list: Aroma[] = [
     slug: "creed-wild-vetiver",
     brand: "Creed",
     name: "Wild Vetiver",
+    gender: "men",
     price: 0,
     usd: [{ label: "100 ml", usd: 440 }],
     description: {
@@ -257,6 +280,7 @@ const list: Aroma[] = [
     slug: "amouage-purpose-50",
     brand: "Amouage",
     name: "Purpose 50",
+    gender: "men",
     price: 0,
     usd: [{ label: "100 ml", usd: 450 }],
     description: {
@@ -269,6 +293,7 @@ const list: Aroma[] = [
     slug: "penhaligons-halfeti-leather",
     brand: "Penhaligon’s",
     name: "Halfeti Leather",
+    gender: "unisex",
     price: 0,
     usd: [{ label: "100 ml", usd: 340 }],
     description: {
@@ -281,6 +306,7 @@ const list: Aroma[] = [
     slug: "hormone-paris-this-is-not-caffeine",
     brand: "Hormone Paris",
     name: "This is Not Caffeine",
+    gender: "unisex",
     price: 0,
     usd: [{ label: "100 ml", usd: 210 }],
     description: {
@@ -294,6 +320,7 @@ const list: Aroma[] = [
     slug: "mfk-724",
     brand: "Maison Francis Kurkdjian",
     name: "724",
+    gender: "unisex",
     price: 235_000,
     variants: [
       { label: "5 ml", price: 235_000 },
@@ -310,6 +337,7 @@ const list: Aroma[] = [
     slug: "bleu-de-chanel-parfum",
     brand: "Chanel",
     name: "Bleu de Chanel Parfum",
+    gender: "men",
     price: 150_000,
     variants: [
       { label: "5 ml", price: 150_000 },
@@ -326,6 +354,7 @@ const list: Aroma[] = [
     slug: "clive-christian-uncovered",
     brand: "Clive Christian",
     name: "Uncovered",
+    gender: "unisex",
     price: 0,
     ask: true,
     description: {
@@ -338,6 +367,7 @@ const list: Aroma[] = [
     slug: "clive-christian-out-of-the-blue",
     brand: "Clive Christian",
     name: "Strange Heavens Out of the Blue",
+    gender: "unisex",
     price: 0,
     ask: true,
     description: {
@@ -351,6 +381,7 @@ const list: Aroma[] = [
     slug: "lattafa-eclaire",
     brand: "Lattafa",
     name: "Eclaire",
+    gender: "women",
     price: 570_000,
     variants: [{ label: "Флакон 100 ml", price: 570_000 }],
     description: {
@@ -363,6 +394,7 @@ const list: Aroma[] = [
     slug: "lattafa-yara",
     brand: "Lattafa",
     name: "Yara",
+    gender: "women",
     price: 550_000,
     variants: [{ label: "Флакон 100 ml", price: 550_000 }],
     description: {
@@ -375,6 +407,7 @@ const list: Aroma[] = [
     slug: "creed-iris-debonair",
     brand: "Creed",
     name: "Iris Debonair",
+    gender: "unisex",
     price: 245_000,
     variants: ml(245_000, 490_000),
     bottle: "100 ml — 480 $",
@@ -388,6 +421,7 @@ const list: Aroma[] = [
     slug: "carolina-herrera-cedar-chic",
     brand: "Carolina Herrera",
     name: "Cedar Chic",
+    gender: "unisex",
     price: 250_000,
     variants: [...ml(250_000, 500_000), { label: "Флакон 100 ml", price: 4_477_000 }],
     description: {
@@ -400,6 +434,7 @@ const list: Aroma[] = [
     slug: "chanel-coco-mademoiselle",
     brand: "Chanel",
     name: "Coco Mademoiselle",
+    gender: "women",
     price: 165_000,
     variants: ml(165_000, 330_000),
     bottle: "100 ml — 250 $",
@@ -413,6 +448,7 @@ const list: Aroma[] = [
     slug: "chanel-chance-eau-tendre-edp",
     brand: "Chanel",
     name: "Chance Eau Tendre Eau de Parfum",
+    gender: "women",
     price: 165_000,
     variants: ml(165_000, 330_000),
     bottle: "100 ml — 250 $",
@@ -426,6 +462,7 @@ const list: Aroma[] = [
     slug: "dolce-gabbana-devotion-intense",
     brand: "Dolce & Gabbana",
     name: "Devotion Intense",
+    gender: "women",
     price: 125_000,
     variants: ml(125_000, 250_000),
     bottle: "100 ml — 170 $",
@@ -439,6 +476,7 @@ const list: Aroma[] = [
     slug: "attar-collection-second-skin",
     brand: "Attar Collection",
     name: "Second Skin",
+    gender: "unisex",
     price: 160_000,
     variants: ml(160_000, 320_000),
     bottle: "80 ml — 180 $",
@@ -452,6 +490,7 @@ const list: Aroma[] = [
     slug: "dior-miss-dior-holiday-set",
     brand: "Dior",
     name: "Miss Dior Holiday Set 2026",
+    gender: "women",
     price: 2_400_000,
     variants: [{ label: "Набор", price: 2_400_000 }],
     description: {
@@ -464,6 +503,7 @@ const list: Aroma[] = [
     slug: "hermes-un-jardin-sur-le-toit",
     brand: "Hermès",
     name: "Un Jardin sur le Toit",
+    gender: "unisex",
     price: 120_000,
     variants: ml(120_000, 240_000),
     description: {
@@ -476,6 +516,7 @@ const list: Aroma[] = [
     slug: "hermes-un-jardin-sur-la-lagune",
     brand: "Hermès",
     name: "Un Jardin sur la Lagune",
+    gender: "unisex",
     price: 105_000,
     variants: ml(105_000, 210_000),
     description: {
@@ -488,6 +529,7 @@ const list: Aroma[] = [
     slug: "clive-christian-matsukita",
     brand: "Clive Christian",
     name: "Matsukita",
+    gender: "unisex",
     price: 480_000,
     variants: ml(480_000, 960_000),
     description: {
@@ -500,6 +542,7 @@ const list: Aroma[] = [
     slug: "creed-original-santal",
     brand: "Creed",
     name: "Original Santal",
+    gender: "unisex",
     price: 215_000,
     variants: ml(215_000, 430_000),
     description: {
@@ -512,6 +555,7 @@ const list: Aroma[] = [
     slug: "guerlain-linstant-pour-homme",
     brand: "Guerlain",
     name: "L’Instant de Guerlain pour Homme",
+    gender: "men",
     price: 130_000,
     variants: ml(130_000, 260_000),
     description: {
@@ -524,6 +568,7 @@ const list: Aroma[] = [
     slug: "prada-paradoxe-set",
     brand: "Prada",
     name: "Paradoxe Set",
+    gender: "women",
     price: 1_800_000,
     variants: [{ label: "50 + 10 ml", price: 1_800_000 }],
     description: {
@@ -536,6 +581,7 @@ const list: Aroma[] = [
     slug: "vilhelm-chimilka",
     brand: "Vilhelm Parfumerie",
     name: "Chimilka",
+    gender: "unisex",
     price: 185_000,
     variants: ml(185_000, 370_000),
     bottle: "100 ml — 270 $",
@@ -549,6 +595,7 @@ const list: Aroma[] = [
     slug: "dries-van-noten-raving-rose",
     brand: "Dries Van Noten",
     name: "Raving Rose",
+    gender: "unisex",
     price: 425_000,
     variants: ml(425_000, 850_000),
     description: {
@@ -561,6 +608,7 @@ const list: Aroma[] = [
     slug: "dries-van-noten-rosa-carnivora",
     brand: "Dries Van Noten",
     name: "Rosa Carnivora",
+    gender: "unisex",
     price: 425_000,
     variants: ml(425_000, 850_000),
     description: {
@@ -573,6 +621,7 @@ const list: Aroma[] = [
     slug: "chopard-rose-seljuke",
     brand: "Chopard",
     name: "Rose Seljuke",
+    gender: "unisex",
     price: 145_000,
     variants: ml(145_000, 290_000),
     description: {

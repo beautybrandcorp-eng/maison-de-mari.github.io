@@ -159,9 +159,15 @@ html[data-admin-theme="light"] .admin .a-btn-gold:hover {
     background: currentColor;
   }
   .a-tab[aria-current="page"],
-  .a-tab[aria-pressed="true"] {
+  .a-tab[aria-pressed="true"],
+  .a-tab[aria-checked="true"] {
     background: var(--a-raised);
     color: var(--a-text);
+  }
+  /* выбор «для кого» в форме аромата: выбранное — с золотой рамкой, видно сразу */
+  .a-tab[role="radio"][aria-checked="true"] {
+    border-color: var(--a-gold);
+    box-shadow: inset 0 0 0 1px var(--a-gold);
   }
   .a-tab[aria-current="page"] .a-tab-mark {
     background: var(--a-gold);
