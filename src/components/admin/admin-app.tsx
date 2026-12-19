@@ -468,8 +468,9 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
   return (
     <div className="lg:grid lg:min-h-dvh lg:grid-cols-[15.5rem_minmax(0,1fr)]">
       {/* боковое меню на компьютере; на телефоне и планшете — шапка сверху и панель вкладок снизу (MobileNav) */}
-      <aside className="sticky top-0 z-20 border-b border-[var(--a-line)] bg-[var(--a-bg)]/95 backdrop-blur lg:h-dvh lg:border-b-0 lg:border-r lg:bg-transparent">
-        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:px-5 lg:py-7">
+      {/* на компьютере: логотип, меню и нижний блок — столбиком; меню не помещается по высоте — прокручивается само, на нижний блок не наезжает */}
+      <aside className="sticky top-0 z-20 border-b border-[var(--a-line)] bg-[var(--a-bg)]/95 backdrop-blur lg:flex lg:h-dvh lg:flex-col lg:border-b-0 lg:border-r lg:bg-transparent">
+        <div className="flex items-center justify-between gap-3 px-4 py-3 lg:block lg:shrink-0 lg:px-5 lg:py-7 lg:[@media(max-height:820px)]:py-5">
           <div>
             <p className="whitespace-nowrap font-script text-3xl leading-none text-[var(--a-gold)] lg:text-[1.8rem]">Maison De Mari</p>
             <p className="mt-1.5 hidden text-xs text-[var(--a-muted)] lg:block">Админка бутика</p>
@@ -480,14 +481,14 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
             </button>
           ) : null}
         </div>
-        <nav aria-label="Разделы админки" className="mt-2 hidden flex-col gap-1 px-3 lg:flex">
+        <nav aria-label="Разделы админки" className="hidden flex-col gap-1 px-3 py-1 [scrollbar-width:thin] lg:flex lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:overscroll-contain lg:[@media(max-height:820px)]:gap-0.5">
           {TABS.map((t) => (
             <button
               key={t.id}
               type="button"
               onClick={() => go(t.id)}
               aria-current={tab === t.id ? "page" : undefined}
-              className="a-tab group flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--a-muted)] transition-colors hover:text-[var(--a-text)]"
+              className="a-tab group flex shrink-0 items-center gap-3 rounded-xl px-3 py-2.5 text-sm text-[var(--a-muted)] transition-colors hover:text-[var(--a-text)] lg:[@media(max-height:820px)]:py-2"
             >
               <span className="a-tab-mark hidden h-5 w-0.5 rounded-full bg-transparent lg:block" aria-hidden />
               <Icon d={t.icon} />
@@ -496,7 +497,7 @@ function Dashboard({ api, email, onExit }: { api: Api; email?: string; onExit: (
             </button>
           ))}
         </nav>
-        <div className="absolute inset-x-0 bottom-0 hidden space-y-2 border-t border-[var(--a-line)] p-5 text-sm lg:block">
+        <div className="hidden shrink-0 space-y-2 border-t border-[var(--a-line)] p-5 text-sm lg:block lg:[@media(max-height:820px)]:py-4">
           <ThemeToggle wide />
           {me ? (
             <div className="flex items-center gap-2.5 pt-1">
