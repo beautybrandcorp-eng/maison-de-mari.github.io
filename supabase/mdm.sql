@@ -400,3 +400,9 @@ create trigger mdm_stories_stamp before insert or update on public.mdm_stories f
 -- ——— для кого аромат: «Для женщин», «Для мужчин», «Унисекс» (разделы на полках /aromaty) ———
 -- у ароматов из кода пусто — берётся из кода сайта; заполнено — правка из админки
 alter table public.mdm_aromas add column if not exists gender text check (gender in ('women', 'men', 'unisex'));
+
+-- ——— «Актуальное» (как в Instagram): постоянные подборки историй — не исчезают, своя обложка и порядок ———
+-- kind = 'highlight' — актуальное (expires_at пустой: на сайте, пока не уберут); 'story' — обычная история на 24/48 ч
+alter table public.mdm_stories add column if not exists kind text not null default 'story' check (kind in ('story', 'highlight'));
+alter table public.mdm_stories add column if not exists cover text check (char_length(cover) <= 500);  -- обложка кружка
+alter table public.mdm_stories add column if not exists sort integer not null default 0;               -- порядок актуальных

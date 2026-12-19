@@ -6,8 +6,9 @@ import { isSeen, useSeen, useSiteStories, type Story } from "@/lib/stories";
 import { BagIcon, StoryViewer } from "./story-viewer";
 
 /**
- * Истории на первом экране — ряд кружков, как в Instagram. Новые — в золотом кольце и первыми,
- * просмотренные — в тонком сером и в конце. Нажатие открывает просмотр на весь экран.
+ * Истории на первом экране — ряд кружков, как в Instagram. Новые — в золотом кольце, просмотренные — в тонком сером.
+ * Сначала истории на 24/48 ч (новые первыми), за ними постоянные — «Новинки», «Актуальное», «Как заказать» — всегда
+ * на своих местах. Нажатие открывает просмотр на весь экран.
  * Кружков больше, чем влезает, — ряд листается пальцем (на телефоне до краёв экрана).
  */
 const EASE = [0.22, 1, 0.36, 1] as const;
@@ -21,8 +22,8 @@ export function HeroStories({ delay = 0.55 }: { delay?: number }) {
   const opener = useRef<HTMLButtonElement | null>(null);
 
   const ordered = useMemo(() => {
-    const fresh = stories.filter((s) => !isSeen(s, seen));
-    return [...fresh, ...stories.filter((s) => isSeen(s, seen))];
+    const temp = stories.filter((s) => !s.highlight);
+    return [...temp.filter((s) => !isSeen(s, seen)), ...temp.filter((s) => isSeen(s, seen)), ...stories.filter((s) => s.highlight)];
   }, [stories, seen]);
 
   return (
@@ -78,7 +79,13 @@ export function HeroStories({ delay = 0.55 }: { delay?: number }) {
                       <span className="grid size-full place-items-center overflow-hidden rounded-full bg-[linear-gradient(135deg,#efe2c8,#c9a45c)]">
                         {s.cover ? (
                           // eslint-disable-next-line @next/next/no-img-element -- обложка истории (фото из админки или с сайта)
-                          <img src={s.cover} alt="" loading="lazy" decoding="async" className="size-full object-cover transition-transform duration-700 group-hover:scale-110" />
+                          <img
+                            src={s.cover}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                            className={`size-full transition-transform duration-700 group-hover:scale-110 ${s.coverFit === "contain" ? "object-contain p-1.5" : "object-cover"}`}
+                          />
                         ) : s.icon === "bag" ? (
                           <BagIcon className="size-7 text-ink/80" />
                         ) : (

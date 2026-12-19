@@ -10,6 +10,7 @@ import { ago, firstUnseen, markSeen, seenNow, slideKey, type Slide, type Story }
  * полоски сверху, слайд сам сменяется (фото 6 с, текст 7 с, видео — сколько длится);
  * нажатие справа — дальше, слева — назад; удержание — пауза; свайп вбок — другая история, вниз — закрыть.
  * Клавиши: ← →, пробел — пауза, Esc — закрыть. На компьютере история — карточка 9:16 по центру со стрелками по бокам.
+ * «Пост» аромата (Новинки) — свой макет: флакон целиком и чётко в золотой арке, свечение цвета флакона, подписи шрифтами сайта.
  * Окно — настоящий <dialog>: фокус внутри, страница за ним недоступна.
  */
 const IMG_MS = 6000;
@@ -108,7 +109,7 @@ export function StoryViewer({ stories, start, onClose, preview = false }: { stor
   // следующий слайд грузим заранее
   useEffect(() => {
     const n = story?.slides[sl + 1] ?? stories[si + 1]?.slides[0];
-    if (n?.kind === "img" && n.src) new Image().src = n.src;
+    if ((n?.kind === "img" || n?.kind === "product") && n.src) new Image().src = n.src;
   }, [story, stories, si, sl]);
 
   // время слайда: фото и текст — по таймеру, видео — по самому видео
@@ -189,6 +190,8 @@ export function StoryViewer({ stories, start, onClose, preview = false }: { stor
   const external = (h: string) => /^https?:\/\//.test(h);
 
   if (!story || !slide) return null;
+  // «пост» аромата — светлый (как сайт): шапка, полоски и кнопка тёмные, затемнений сверху и снизу нет
+  const light = slide.kind === "product";
   const variants = {
     enter: (d: number) => ({ x: reduce ? 0 : d > 0 ? "100%" : "-100%", opacity: reduce ? 0 : 0.5, scale: reduce ? 1 : 0.94 }),
     center: { x: 0, opacity: 1, scale: 1 },
@@ -255,37 +258,41 @@ export function StoryViewer({ stories, start, onClose, preview = false }: { stor
               <SlideView key={`${story.id}-${sl}`} slide={slide} muted={muted} videoRef={setVideo} onReady={() => setReady(true)} onEnded={next} />
 
               {/* затемнение сверху и снизу, чтобы читались полоски и подписи */}
-              <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/55 to-transparent" />
-              <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+              {light ? null : (
+                <>
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-gradient-to-b from-black/55 to-transparent" />
+                  <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/70 via-black/25 to-transparent" />
+                </>
+              )}
 
               {/* полоски слайдов и шапка */}
               <div className="absolute inset-x-0 top-0 px-3 pt-[max(0.75rem,env(safe-area-inset-top))]">
                 <div className="flex gap-1" aria-hidden>
                   {story.slides.map((_, i) => (
-                    <span key={i} className="h-[3px] flex-1 overflow-hidden rounded-full bg-white/35">
-                      <motion.span className="block h-full origin-left rounded-full bg-white" style={{ scaleX: i === sl ? progress : i < sl ? 1 : 0 }} />
+                    <span key={i} className={`h-[3px] flex-1 overflow-hidden rounded-full ${light ? "bg-[#1f1914]/15" : "bg-white/35"}`}>
+                      <motion.span className={`block h-full origin-left rounded-full ${light ? "bg-[#1f1914]" : "bg-white"}`} style={{ scaleX: i === sl ? progress : i < sl ? 1 : 0 }} />
                     </span>
                   ))}
                 </div>
-                <div className="mt-3 flex items-center gap-2.5">
+                <div className={`mt-3 flex items-center gap-2.5 ${light ? "text-[#1f1914]" : ""}`}>
                   <Avatar story={story} />
                   <p className="min-w-0 truncate text-[14px] font-semibold">
                     {story.title}
-                    {story.at ? <span className="ml-2 font-normal text-white/70">{ago(story.at)}</span> : null}
+                    {story.at ? <span className={`ml-2 font-normal ${light ? "text-[#1f1914]/60" : "text-white/70"}`}>{ago(story.at)}</span> : null}
                   </p>
                   <span className="sr-only" aria-live="polite">
                     Слайд {sl + 1} из {story.slides.length}
                   </span>
                   <div className="ml-auto flex items-center">
                     {slide.kind === "video" ? (
-                      <IconButton {...stop} label={muted ? "Включить звук" : "Выключить звук"} onClick={() => setMuted((m) => !m)}>
+                      <IconButton {...stop} light={light} label={muted ? "Включить звук" : "Выключить звук"} onClick={() => setMuted((m) => !m)}>
                         {muted ? <path d="M11 5 6 9H3v6h3l5 4V5ZM22 9l-6 6M16 9l6 6" /> : <path d="M11 5 6 9H3v6h3l5 4V5ZM15.5 8.5a5 5 0 0 1 0 7M18.5 5.5a9 9 0 0 1 0 13" />}
                       </IconButton>
                     ) : null}
-                    <IconButton {...stop} label={userPaused ? "Продолжить" : "Пауза"} onClick={() => setUserPaused((p) => !p)}>
+                    <IconButton {...stop} light={light} label={userPaused ? "Продолжить" : "Пауза"} onClick={() => setUserPaused((p) => !p)}>
                       {userPaused ? <path d="M7 5v14l12-7L7 5Z" /> : <path d="M8 5v14M16 5v14" />}
                     </IconButton>
-                    <IconButton {...stop} label="Закрыть" onClick={close} data-autofocus>
+                    <IconButton {...stop} light={light} label="Закрыть" onClick={close} data-autofocus>
                       <path d="M6 6l12 12M18 6 6 18" />
                     </IconButton>
                   </div>
@@ -299,17 +306,17 @@ export function StoryViewer({ stories, start, onClose, preview = false }: { stor
                 ) : null}
                 {slide.href ? (
                   preview ? (
-                    <span className={CTA}>
+                    <span className={light ? CTA_DARK : CTA}>
                       {slide.cta ?? "Подробнее"}
                       <Chevron />
                     </span>
                   ) : external(slide.href) ? (
-                    <a {...stop} href={slide.href} target="_blank" rel="noopener" onClick={close} className={CTA}>
+                    <a {...stop} href={slide.href} target="_blank" rel="noopener" onClick={close} className={light ? CTA_DARK : CTA}>
                       {slide.cta ?? "Подробнее"}
                       <Chevron />
                     </a>
                   ) : (
-                    <Link {...stop} href={slide.href} onClick={close} className={CTA}>
+                    <Link {...stop} href={slide.href} onClick={close} className={light ? CTA_DARK : CTA}>
                       {slide.cta ?? "Подробнее"}
                       <Chevron />
                     </Link>
@@ -334,7 +341,7 @@ export function StoryViewer({ stories, start, onClose, preview = false }: { stor
                 ) : null}
               </AnimatePresence>
               {!shown ? (
-                <span aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 size-10 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border-2 border-white/25 border-t-white" />
+                <span aria-hidden className={`pointer-events-none absolute left-1/2 top-1/2 size-10 -translate-x-1/2 -translate-y-1/2 animate-spin rounded-full border-2 ${light ? "border-[#1f1914]/20 border-t-[#1f1914]" : "border-white/25 border-t-white"}`} />
               ) : null}
             </motion.div>
           </motion.div>
@@ -344,6 +351,9 @@ export function StoryViewer({ stories, start, onClose, preview = false }: { stor
   );
 }
 
+/** кнопка на светлом «посте» — тёмная, как главная кнопка сайта */
+const CTA_DARK =
+  "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-[#1f1914] px-6 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#f7f3ec] shadow-[0_14px_30px_-12px_rgb(31_25_20/0.55)] transition-transform active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1f1914]";
 const CTA =
   "inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-full bg-white px-6 text-[13px] font-semibold uppercase tracking-[0.16em] text-[#1f1914] shadow-lg transition-transform active:scale-[0.98] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white";
 
@@ -361,6 +371,8 @@ function SlideView({ slide, muted, videoRef, onReady, onEnded }: { slide: Slide;
     if (i?.complete && i.naturalWidth) loaded({ currentTarget: i });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз: фото могло прийти из кэша до подписки
   }, []);
+
+  if (slide.kind === "product") return <ProductSlide slide={slide} onReady={onReady} />;
 
   if (slide.kind === "text")
     return (
@@ -402,12 +414,176 @@ function SlideView({ slide, muted, videoRef, onReady, onEnded }: { slide: Slide;
   );
 }
 
+/** цвет свечения — средний цвет флакона (насыщеннее и светлее, как аура на странице аромата); не вышло — золото */
+function tint(img: HTMLImageElement): string | null {
+  try {
+    const cv = document.createElement("canvas");
+    cv.width = cv.height = 24;
+    const x = cv.getContext("2d", { willReadFrequently: true });
+    if (!x) return null;
+    x.drawImage(img, 0, 0, 24, 24);
+    const p = x.getImageData(0, 0, 24, 24).data;
+    let r = 0, g = 0, b = 0, n = 0;
+    for (let i = 0; i < p.length; i += 4) {
+      if (p[i + 3] < 200) continue;
+      const w = 1 + (Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2])) / 40; // цветное важнее серого стекла
+      r += p[i] * w;
+      g += p[i + 1] * w;
+      b += p[i + 2] * w;
+      n += w;
+    }
+    if (!n) return null;
+    const m = (r + g + b) / 3 / n;
+    const f = (v: number) => Math.round(Math.min(255, Math.max(0, m + (v / n - m) * 2.1)) * 0.85 + 255 * 0.15);
+    return `rgba(${f(r)},${f(g)},${f(b)},0.9)`;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * «Пост» аромата для Новинок — как рекламная карточка бутика и страница аромата на сайте: светлая студия цвета
+ * слоновой кости, золотая арка-ниша, флакон стоит на полу с отражением, за ним мягкое свечение его цвета;
+ * камера медленно приближается (студийные фото вырезаны с белого фона — на светлом их края не видны). Внизу — «Новинка», бренд, название,
+ * семейство и цена, под ними кнопка (её рисует просмотр). Флакон — студийное фото 1400 px целиком, без растяжения.
+ * Фото из админки (с фоном) — вписано в саму арку.
+ */
+function ProductSlide({ slide, onReady }: { slide: Slide; onReady: () => void }) {
+  const reduce = useReducedMotion();
+  const img = useRef<HTMLImageElement>(null);
+  const [glow, setGlow] = useState<string | null>(null);
+  const loaded = (i: HTMLImageElement) => {
+    if (slide.cut) setGlow(tint(i));
+    onReady();
+  };
+  useEffect(() => {
+    const i = img.current;
+    if (i?.complete && i.naturalWidth) loaded(i);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- один раз: фото могло прийти из кэша до подписки
+  }, []);
+  const rise = (i: number) => ({
+    initial: { opacity: 0, y: reduce ? 0 : 10 },
+    animate: { opacity: 1, y: 0 },
+    transition: { duration: 0.7, ease: EASE, delay: 0.35 + i * 0.09 },
+  });
+  // арка: 200×300, полукруг сверху; у фото из админки та же форма вырезом
+  const ARCH = "rounded-[50%_50%_0_0/31%_31%_0_0]";
+
+  return (
+    <div className="absolute inset-0 flex flex-col overflow-hidden bg-[radial-gradient(125%_85%_at_50%_34%,#fdfaf4_0%,#f3ece0_52%,#e6dac7_100%)] text-center">
+      {/* свечение цвета флакона */}
+      <motion.span
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-[38%] aspect-square w-[105%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[64px]"
+        style={{ background: `radial-gradient(circle, ${glow ?? "rgba(214,179,111,0.6)"} 0%, transparent 62%)` }}
+        initial={{ opacity: 0 }}
+        animate={{ opacity: 0.42 }}
+        transition={{ duration: 1.4, ease: EASE }}
+      />
+
+      {/* сцена: арка, флакон, пол и отражение; медленный «наезд камеры» */}
+      <motion.div
+        className="relative mx-auto mt-[max(5.25rem,12%)] min-h-0 w-full flex-1"
+        initial={{ scale: 1 }}
+        animate={{ scale: reduce ? 1 : 1.045 }}
+        transition={{ duration: 9, ease: "linear" }}
+      >
+        <motion.div
+          aria-hidden
+          className="absolute inset-x-[13%] top-0 bottom-[9%]"
+          initial={{ opacity: 0, scale: reduce ? 1 : 0.97 }}
+          animate={{ opacity: 1, scale: 1 }}
+          transition={{ duration: 1.2, ease: EASE }}
+        >
+          <svg viewBox="0 0 200 300" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible">
+            {/* ниша чуть светлее стены, по краю — золотая волосяная линия */}
+            <path d="M6,300 L6,96 A94,94 0 0 1 194,96 L194,300 Z" fill="rgb(255 255 255 / 0.32)" stroke="none" />
+            <path d="M6,300 L6,96 A94,94 0 0 1 194,96 L194,300" fill="none" stroke="#b08a45" strokeOpacity="0.7" strokeWidth="1" vectorEffect="non-scaling-stroke" />
+          </svg>
+        </motion.div>
+
+        {slide.cut ? (
+          <>
+            <div className="absolute inset-x-0 top-[9%] bottom-[9%] flex items-end justify-center">
+              <motion.img
+                ref={img}
+                src={slide.src}
+                alt={`${slide.brand ?? ""} ${slide.name ?? ""}`.trim()}
+                draggable={false}
+                onLoad={(e) => loaded(e.currentTarget)}
+                onError={onReady}
+                className="h-full w-auto max-w-[62%] object-contain object-bottom drop-shadow-[0_22px_22px_rgb(70_50_30/0.22)]"
+                initial={{ opacity: 0, y: reduce ? 0 : 26, scale: reduce ? 1 : 0.95 }}
+                animate={{ opacity: 1, y: 0, scale: 1 }}
+                transition={{ duration: 1.1, ease: EASE, delay: 0.1 }}
+              />
+            </div>
+            {/* отражение на глянцевом полу — тот же флакон вверх ногами, быстро тает */}
+            <motion.div
+              aria-hidden
+              className="pointer-events-none absolute inset-x-0 top-[91%] h-[9%] overflow-hidden [mask-image:linear-gradient(to_bottom,black,transparent_90%)]"
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.16 }}
+              transition={{ duration: 1, ease: EASE, delay: 0.6 }}
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element -- отражение того же фото */}
+              <img src={slide.src} alt="" draggable={false} className="absolute left-1/2 top-0 h-[911%] w-auto max-w-[62%] -translate-x-1/2 -scale-y-100 object-contain object-bottom" />
+            </motion.div>
+          </>
+        ) : (
+          // фото из админки (с фоном) — в форме арки, золотая линия по краю
+          <motion.div
+            className={`absolute inset-x-[14.5%] top-[0.6%] bottom-[9%] overflow-hidden ${ARCH} bg-[#e9dfd0]`}
+            initial={{ opacity: 0, scale: reduce ? 1 : 0.96 }}
+            animate={{ opacity: 1, scale: 1 }}
+            transition={{ duration: 1.1, ease: EASE, delay: 0.1 }}
+          >
+            {/* eslint-disable-next-line @next/next/no-img-element -- фото из админки */}
+            <img ref={img} src={slide.src} alt={`${slide.brand ?? ""} ${slide.name ?? ""}`.trim()} draggable={false} onLoad={(e) => loaded(e.currentTarget)} onError={onReady} className="size-full object-cover" />
+          </motion.div>
+        )}
+
+        {/* пол: золотая волосяная линия и тень под флаконом */}
+        <span aria-hidden className="pointer-events-none absolute left-1/2 top-[91%] h-px w-[84%] -translate-x-1/2 bg-[linear-gradient(90deg,transparent,rgb(176_138_69/0.7),transparent)]" />
+        <span aria-hidden className="pointer-events-none absolute left-1/2 top-[91%] h-[4%] w-[50%] -translate-x-1/2 -translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,rgb(80_58_34/0.32),transparent)]" />
+      </motion.div>
+
+      {/* подписи: «Новинка», бренд, название, семейство и для кого, цена */}
+      <div className="relative shrink-0 px-7 pt-5">
+        {slide.kicker ? (
+          <motion.p {...rise(0)} className="text-[10px] font-medium uppercase tracking-[0.42em] text-[#a07a3a]">
+            {slide.kicker}
+          </motion.p>
+        ) : null}
+        <motion.p {...rise(1)} className="mt-3 truncate text-[11px] font-medium uppercase tracking-[0.3em] text-[#8a672f]">
+          {slide.brand}
+        </motion.p>
+        <motion.p {...rise(2)} className="mt-2 line-clamp-2 font-serif text-[clamp(1.75rem,7vw,2.25rem)] font-light leading-[1.08] text-[#1f1914] text-balance">
+          {slide.name}
+        </motion.p>
+        {slide.meta ? (
+          <motion.p {...rise(3)} className="mt-2 truncate font-serif text-[15px] italic text-[#6e6357]">
+            {slide.meta}
+          </motion.p>
+        ) : null}
+        {slide.price ? (
+          <motion.p {...rise(4)} className="mt-3 text-[13px] font-medium tracking-[0.06em] text-[#1f1914]/85 tabular-nums">
+            {slide.price}
+          </motion.p>
+        ) : null}
+      </div>
+      {/* место под кнопку «Смотреть аромат» (её рисует просмотр поверх) */}
+      <div aria-hidden className="h-[calc(max(1.5rem,env(safe-area-inset-bottom))+4.5rem)] shrink-0" />
+    </div>
+  );
+}
+
 function Avatar({ story }: { story: Story }) {
   return (
     <span className="grid size-8 shrink-0 place-items-center overflow-hidden rounded-full bg-[linear-gradient(135deg,#e9cf8f,#9a7438)] ring-1 ring-white/40">
       {story.cover ? (
         // eslint-disable-next-line @next/next/no-img-element -- обложка истории
-        <img src={story.cover} alt="" className="size-full object-cover" />
+        <img src={story.cover} alt="" className={`size-full ${story.coverFit === "contain" ? "object-contain p-0.5" : "object-cover"}`} />
       ) : (
         <BagIcon className="size-4 text-[#1f1914]" />
       )}
@@ -424,14 +600,16 @@ export function BagIcon({ className = "" }: { className?: string }) {
   );
 }
 
-function IconButton({ label, children, ...rest }: { label: string; children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
+function IconButton({ label, light, children, ...rest }: { label: string; light?: boolean; children: React.ReactNode } & React.ButtonHTMLAttributes<HTMLButtonElement>) {
   return (
     <button
       type="button"
       aria-label={label}
       title={label}
       {...rest}
-      className="grid size-11 place-items-center rounded-full text-white transition-colors hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-white"
+      className={`grid size-11 place-items-center rounded-full transition-colors focus-visible:outline focus-visible:outline-2 ${
+        light ? "text-[#1f1914] hover:bg-black/5 focus-visible:outline-[#1f1914]" : "text-white hover:bg-white/10 focus-visible:outline-white"
+      }`}
     >
       <svg aria-hidden viewBox="0 0 24 24" className="size-[22px]" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
         {children}

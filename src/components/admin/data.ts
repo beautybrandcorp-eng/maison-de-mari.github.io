@@ -86,8 +86,8 @@ export type Api = {
   /** истории на главной (все, и с вышедшим сроком) */
   stories(): Promise<StoryRow[]>;
   saveStory(row: Partial<StoryRow>): Promise<void>;
-  /** удалить историю вместе с её фото и видео */
-  deleteStory(row: StoryRow): Promise<void>;
+  /** удалить историю вместе с её фото и видео; keep — файлы, которые есть и в других историях (их не трогаем) */
+  deleteStory(row: StoryRow, keep?: Set<string>): Promise<void>;
   /** загрузить фото или видео; onProgress — доля 0…1 */
   upload(file: File, folder: string, onProgress?: (part: number) => void): Promise<string>;
   /** удалить загруженные файлы (заменённые при правке истории) */
@@ -130,9 +130,9 @@ export function liveApi(token: string, email: string): Api {
       row.id
         ? r(`mdm_stories?id=eq.${row.id}`, { method: "PATCH", body: JSON.stringify(row), headers: minimal })
         : r("mdm_stories", { method: "POST", body: JSON.stringify(row), headers: minimal }),
-    deleteStory: async (row) => {
+    deleteStory: async (row, keep) => {
       await r(`mdm_stories?id=eq.${row.id}`, { method: "DELETE", headers: minimal });
-      await removeUploads(storyFiles(row), token);
+      await removeUploads(storyFiles(row).filter((u) => !keep?.has(u)), token);
     },
     upload: (file, folder, onProgress) => upload(file, token, folder, onProgress),
     removeFiles: (urls) => removeUploads(urls, token),

@@ -45,7 +45,10 @@ export type NewsRow = {
 /** слайд истории: фото, видео или только текст (src пустой) */
 /** poster — кадр видео (для кружка и фона, пока видео грузится) */
 export type StorySlide = { src?: string | null; kind?: "img" | "video"; poster?: string | null; text?: string | null };
-/** история на главной (как в Instagram): кружок с подписью, слайды листаются сами; кнопка-ссылка — на всех слайдах */
+/**
+ * история на главной (как в Instagram): кружок с подписью, слайды листаются сами; кнопка-ссылка — на всех слайдах.
+ * kind «highlight» — «Актуальное»: не исчезает (expires_at пустой), своя обложка (cover) и место в ряду (sort)
+ */
 export type StoryRow = {
   id: string;
   created_at: string;
@@ -55,6 +58,9 @@ export type StoryRow = {
   cta: string | null;
   published: boolean;
   expires_at: string | null;
+  kind?: "story" | "highlight";
+  cover?: string | null;
+  sort?: number;
   updated_by?: string | null;
   updated_at?: string | null;
 };
@@ -63,7 +69,7 @@ export type StoryRow = {
 export type LiveAroma = AromaWithImages & { soldOut?: boolean; photo?: string; extra?: boolean };
 
 type Remote = { aromas: AromaRow[]; news: NewsRow[]; stories: StoryRow[] };
-const CACHE = "mdm-live-4";
+const CACHE = "mdm-live-5";
 const TTL = 5 * 60_000;
 let data: Remote | null = null;
 let started = false;
@@ -91,7 +97,8 @@ function load() {
     rest<AromaRow[]>("mdm_aromas?select=*", { signal }),
     rest<NewsRow[]>("mdm_news?select=*&published=eq.true&order=created_at.desc&limit=30", { signal }),
     // истории: база сама отдаёт только опубликованные и не истёкшие; нет таблицы — просто без историй
-    rest<StoryRow[]>("mdm_stories?select=id,created_at,title,slides,href,cta,published,expires_at&order=created_at.desc&limit=30", { signal }).catch(() => []),
+    // «Актуальное» — те же строки с kind=highlight и без срока
+    rest<StoryRow[]>("mdm_stories?select=id,created_at,title,slides,href,cta,published,expires_at,kind,cover,sort&order=created_at.desc&limit=60", { signal }).catch(() => []),
   ])
     .then(([a, n, st]) => {
       data = { aromas: a ?? [], news: n ?? [], stories: st ?? [] };
