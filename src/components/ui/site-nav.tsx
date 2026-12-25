@@ -66,7 +66,8 @@ export function SiteNav() {
         className={`absolute inset-0 border-b bg-paper/80 backdrop-blur-md transition-[opacity,border-color] duration-500 ${solid ? "border-gold/25 opacity-100" : "border-transparent opacity-0"}`}
       />
       <div className="relative mx-auto flex h-16 max-w-[1440px] items-center gap-6 px-4 sm:h-20 sm:px-8">
-        <Link href="/" className="shrink-0 font-script text-[1.55rem] leading-none text-gold sm:text-[2rem]">
+        {/* нажали мышью — снимаем фокус: иначе первая же клавиша рисует вокруг логотипа рамку; с клавиатуры рамка остаётся */}
+        <Link href="/" onClick={(e) => e.detail > 0 && e.currentTarget.blur()} className="shrink-0 font-script text-[1.55rem] leading-none text-gold sm:text-[2rem]">
           Maison De Mari
         </Link>
 

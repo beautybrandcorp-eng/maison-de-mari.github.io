@@ -324,6 +324,9 @@ export function HeadingSmear() {
         return;
       }
       cv.style.visibility = "visible";
+      // холст — над страницей и снегом, но под шапкой и нижней панелью (z-40): при прокрутке заголовок уходит под меню,
+      // как обычный текст; а в окне аромата (z-50) — над окном
+      cv.style.zIndex = modal ? "60" : "";
       if (smearing) {
         const vx = mouse.px > -1e3 ? (mouse.x - mouse.px) / 40 : 0;
         const vy = mouse.py > -1e3 ? (mouse.y - mouse.py) / 40 : 0;
@@ -476,7 +479,7 @@ export function HeadingSmear() {
     };
   }, []);
 
-  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[60] h-full w-full" />;
+  return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 z-[35] h-full w-full" />;
 }
 
 export default HeadingSmear;
