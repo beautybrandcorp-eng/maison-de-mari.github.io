@@ -2,12 +2,12 @@
 
 import { motion, useReducedMotion } from "framer-motion";
 import { useSyncExternalStore } from "react";
-import { CHANNEL_TG, HOURS, PHONE, PHONE_TEL, STORES, WHATSAPP } from "@/lib/contacts";
+import { CHANNEL_TG, PHONE, PHONE_TEL, STORES, WHATSAPP } from "@/lib/contacts";
 import { SectionHead } from "./section-head";
 
 /**
  * «Магазины в Ташкенте»: две карточки с адресом (золотая монета с меткой квартала, «Открыто» прямо сейчас,
- * «На карте» — Яндекс Карты, «Маршрут» — Google Карты), часы работы по дням с отметкой «сегодня»,
+ * «На карте» — Яндекс Карты, «Маршрут» — Google Карты), часы работы каждого магазина по дням с отметкой «сегодня»,
  * сколько осталось до закрытия или открытия, кнопка «Позвонить» и мессенджеры.
  * Время считаем по Ташкенту (UTC+5) в браузере и обновляем раз в 30 секунд; в готовой странице (до загрузки скриптов)
  * — просто часы работы без «открыто/закрыто».
@@ -41,26 +41,26 @@ function subscribe(f: () => void) {
 const tick = () => Math.floor(Date.now() / STEP);
 const noTick = () => -1;
 
+type Store = (typeof STORES)[number];
 type Status = { open: boolean; day: number; text: string; count: string; part: number };
-function statusAt(now: number): Status {
+function statusAt(now: number, [o, c]: Store["hours"]): Status {
   const t = new Date(now + 5 * 3600_000);
   const day = (t.getUTCDay() + 6) % 7;
   const min = t.getUTCHours() * 60 + t.getUTCMinutes();
-  const [o, c] = HOURS[day];
   if (min >= o && min < c) return { open: true, day, text: `Открыто · ${hm(o)}–${hm(c)}`, count: `До закрытия ${dur(c - min)}`, part: (min - o) / (c - o) };
   if (min < o) return { open: false, day, text: `Закрыто · откроется в ${hm(o)}`, count: `До открытия ${dur(o - min)}`, part: 0 };
-  const [no] = HOURS[(day + 1) % 7];
-  return { open: false, day, text: `Закрыто · откроется завтра в ${hm(no)}`, count: `До открытия ${dur(24 * 60 - min + no)}`, part: 0 };
+  return { open: false, day, text: `Закрыто · откроется завтра в ${hm(o)}`, count: `До открытия ${dur(24 * 60 - min + o)}`, part: 0 };
 }
 
-function useStatus(): Status | null {
+/** который час (мс); null — до загрузки скриптов */
+function useNow(): number | null {
   const n = useSyncExternalStore(subscribe, tick, noTick);
-  return n < 0 ? null : statusAt(n * STEP);
+  return n < 0 ? null : n * STEP;
 }
 
 export function Stores() {
   const reduce = useReducedMotion();
-  const st = useStatus();
+  const now = useNow();
   const rise = (i: number) => ({
     initial: { opacity: 0, y: reduce ? 0 : 22 },
     whileInView: { opacity: 1, y: 0 },
@@ -82,7 +82,7 @@ export function Stores() {
                 <p className="font-serif text-[19px] leading-snug text-ink sm:text-[21px]">
                   {s.badge}, {s.address}
                 </p>
-                <StatusLine st={st} />
+                <StatusLine st={now === null ? null : statusAt(now, s.hours)} hours={s.hours} />
               </div>
             </div>
             <div className="mt-5 grid grid-cols-2 gap-2.5">
@@ -100,50 +100,10 @@ export function Stores() {
       </ul>
 
       <motion.div {...rise(2)} className={`mt-4 ${CARD} p-5 sm:mt-5 sm:p-6`}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <h3 className="font-serif text-[22px] leading-none text-ink sm:text-[24px]">Часы работы</h3>
-          {st ? (
-            <div className="flex flex-wrap gap-2">
-              <span className={`${CHIP} ${st.open ? "bg-[#3d8450]/10" : "bg-[#b0485e]/10"}`}>
-                <Dot open={st.open} />
-                {st.text}
-              </span>
-              <span className={`${CHIP} bg-card ring-1 ring-ink/10`}>
-                <Ring part={st.part} open={st.open} />
-                {st.count}
-              </span>
-            </div>
-          ) : null}
-        </div>
-        <ol className="mt-5 grid grid-cols-7 gap-1.5 sm:gap-2.5">
-          {HOURS.map(([o, c], i) => {
-            const today = st?.day === i;
-            return (
-              <li
-                key={DAYS[i]}
-                aria-current={today ? "date" : undefined}
-                style={{ background: `color-mix(in srgb, var(--color-gold) ${i === 6 ? 30 : 7 + i * 3.5}%, var(--color-card))` }}
-                className={`relative rounded-2xl px-0.5 pb-3 pt-3 text-center transition-transform duration-500 sm:px-1 ${
-                  today ? "-translate-y-1 ring-2 ring-gold shadow-[0_12px_26px_-14px_rgb(138_103_47/0.7)]" : ""
-                }`}
-              >
-                <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">{DAYS[i]}</p>
-                <p className="mt-1.5 text-[11px] leading-[1.35] tabular-nums text-ink/80 sm:text-[13px]">
-                  {hm(o)}
-                  <br />
-                  {hm(c)}
-                </p>
-                {today ? (
-                  <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold">
-                    {/* на телефоне плитка узкая — вместо слова золотая точка */}
-                    <span aria-hidden className="mx-auto block size-1.5 rounded-full bg-gold sm:hidden" />
-                    <span className="sr-only sm:not-sr-only">сегодня</span>
-                  </p>
-                ) : null}
-              </li>
-            );
-          })}
-        </ol>
+        <h3 className="font-serif text-[22px] leading-none text-ink sm:text-[24px]">Часы работы</h3>
+        {STORES.map((s, i) => (
+          <StoreHours key={s.badge} store={s} st={now === null ? null : statusAt(now, s.hours)} className={i ? "mt-7" : "mt-5"} />
+        ))}
       </motion.div>
 
       <motion.div {...rise(3)} className="mt-6 flex flex-wrap items-center justify-center gap-2.5 sm:justify-start">
@@ -169,6 +129,59 @@ const PILL =
   "inline-flex min-h-12 items-center justify-center gap-2 rounded-full px-4 text-[11px] font-medium uppercase tracking-[0.2em] transition-[color,background-color,box-shadow] duration-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold sm:tracking-[0.24em]";
 const CHIP = "inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-[13px] font-medium text-ink";
 
+/** часы одного магазина по дням с отметкой «сегодня» и сколько осталось до закрытия или открытия */
+function StoreHours({ store, st, className }: { store: Store; st: Status | null; className: string }) {
+  const [o, c] = store.hours;
+  return (
+    <div className={className}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h4 className="font-serif text-[18px] leading-none text-ink sm:text-[20px]">{store.badge}</h4>
+        {st ? (
+          <div className="flex flex-wrap gap-2">
+            <span className={`${CHIP} ${st.open ? "bg-[#3d8450]/10" : "bg-[#b0485e]/10"}`}>
+              <Dot open={st.open} />
+              {st.text}
+            </span>
+            <span className={`${CHIP} bg-card ring-1 ring-ink/10`}>
+              <Ring part={st.part} open={st.open} />
+              {st.count}
+            </span>
+          </div>
+        ) : null}
+      </div>
+      <ol className="mt-4 grid grid-cols-7 gap-1.5 sm:gap-2.5">
+        {DAYS.map((d, i) => {
+          const today = st?.day === i;
+          return (
+            <li
+              key={d}
+              aria-current={today ? "date" : undefined}
+              style={{ background: `color-mix(in srgb, var(--color-gold) ${i === 6 ? 30 : 7 + i * 3.5}%, var(--color-card))` }}
+              className={`relative rounded-2xl px-0.5 pb-3 pt-3 text-center transition-transform duration-500 sm:px-1 ${
+                today ? "-translate-y-1 ring-2 ring-gold shadow-[0_12px_26px_-14px_rgb(138_103_47/0.7)]" : ""
+              }`}
+            >
+              <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-ink">{d}</p>
+              <p className="mt-1.5 text-[11px] leading-[1.35] tabular-nums text-ink/80 sm:text-[13px]">
+                {hm(o)}
+                <br />
+                {hm(c)}
+              </p>
+              {today ? (
+                <p className="mt-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-gold">
+                  {/* на телефоне плитка узкая — вместо слова золотая точка */}
+                  <span aria-hidden className="mx-auto block size-1.5 rounded-full bg-gold sm:hidden" />
+                  <span className="sr-only sm:not-sr-only">сегодня</span>
+                </p>
+              ) : null}
+            </li>
+          );
+        })}
+      </ol>
+    </div>
+  );
+}
+
 /** золотая монета с меткой квартала; по ней изредка пробегает блик, как по главной кнопке */
 function Coin({ label }: { label: string }) {
   return (
@@ -189,8 +202,8 @@ function Dot({ open }: { open: boolean }) {
   );
 }
 
-function StatusLine({ st }: { st: Status | null }) {
-  if (!st) return <p className="mt-1.5 text-[13px] text-soft">Пн–Сб {hm(HOURS[0][0])}–{hm(HOURS[0][1])}, Вс {hm(HOURS[6][0])}–{hm(HOURS[6][1])}</p>;
+function StatusLine({ st, hours: [o, c] }: { st: Status | null; hours: Store["hours"] }) {
+  if (!st) return <p className="mt-1.5 text-[13px] text-soft">Ежедневно {hm(o)}–{hm(c)}</p>;
   return (
     <p className="mt-1.5 flex items-center gap-2 text-[13px] font-medium text-ink/85">
       <Dot open={st.open} />
