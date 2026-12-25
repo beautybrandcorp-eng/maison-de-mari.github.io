@@ -22,6 +22,8 @@ const script = Pinyon_Script({ subsets: ["latin"], weight: "400", variable: "--f
 export const metadata: Metadata = {
   // адрес сайта — для полных ссылок в превью (Telegram, WhatsApp)
   metadataBase: new URL(SITE),
+  // подтверждение владельца сайта в Google Search Console — не удалять, иначе доступ пропадёт
+  verification: { google: "j-tRbOK3fvKBRET_rCABsSx-o2VrKNq1IsT43y7wqkY" },
   // заголовок и описание в поиске Google и Яндекса: словами, которыми ищут
   title: "Maison De Mari — парфюмерия и распив духов в Ташкенте",
   description:
