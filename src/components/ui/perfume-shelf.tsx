@@ -21,6 +21,7 @@ import { ChevronLeft, Minus, Plus } from "lucide-react";
 import { aromas as ALL, FRONT_ONLY, GENDER_LABEL, minSum, minUsd, type AromaWithImages, type Gender } from "@/data/aromas";
 import { PHOTO, photoSrc, thumbSrc } from "@/data/photos";
 import { DETAILS, NOTE, type Note } from "@/data/notes";
+import { useAura } from "@/lib/bottle-photo";
 import { MOODS, MOOD_OF, MOOD_TITLE } from "@/data/moods";
 import { cart, cartPanel, sum, useCart } from "@/lib/cart";
 import { FavHeart } from "./fav-heart";
@@ -417,43 +418,6 @@ const pageLine = {
   show: { scaleX: 1, transition: { duration: 1.2, ease: [0.22, 1, 0.36, 1] as const } },
 };
 
-/** цвет ауры — средний цвет флакона на фото, насыщеннее и светлее; пока не посчитан — золото */
-function useAura(slug: string) {
-  const [c, setC] = useState("rgba(201,164,99,0.55)");
-  useEffect(() => {
-    let alive = true;
-    const img = new Image();
-    img.src = thumb(slug);
-    img.onload = () => {
-      if (!alive) return;
-      const cv = document.createElement("canvas");
-      cv.width = cv.height = 24;
-      const x = cv.getContext("2d", { willReadFrequently: true });
-      if (!x) return;
-      x.drawImage(img, 0, 0, 24, 24);
-      const p = x.getImageData(0, 0, 24, 24).data;
-      let r = 0, g = 0, b = 0, n = 0;
-      for (let i = 0; i < p.length; i += 4) {
-        if (p[i + 3] < 200) continue;
-        const sat = Math.max(p[i], p[i + 1], p[i + 2]) - Math.min(p[i], p[i + 1], p[i + 2]);
-        const w = 1 + sat / 40; // цветное важнее серого стекла
-        r += p[i] * w; g += p[i + 1] * w; b += p[i + 2] * w; n += w;
-      }
-      if (!n) return;
-      r /= n; g /= n; b /= n;
-      // насыщеннее и светлее — аура, а не грязь
-      const m = (r + g + b) / 3;
-      const k = 2.1;
-      const f = (v: number) => Math.round(Math.min(255, Math.max(0, m + (v - m) * k)) * 0.85 + 255 * 0.15);
-      setC(`rgba(${f(r)},${f(g)},${f(b)},0.95)`);
-    };
-    return () => {
-      alive = false;
-    };
-  }, [slug]);
-  return c;
-}
-
 /** «Поделиться»: на телефоне — системное меню (Telegram и др.), на компьютере — ссылка копируется */
 function ShareButton({ a }: { a: AromaWithImages }) {
   const [done, setDone] = useState(false);
@@ -501,7 +465,7 @@ function AromaPage({ a: base, main, onClose }: { a: AromaWithImages; main: boole
   const variant = variants[v];
   const inCart = !!variant && items.some((i) => i.slug === a.slug && i.label === variant.label);
   const closeRef = useRef<HTMLButtonElement>(null);
-  const aura = useAura(a.slug);
+  const aura = useAura(thumb(a.slug));
   const reviews = useReviews(a.slug);
   const drag = useRef<{ x: number; v: number; samples: { x: number; t: number }[] } | null>(null);
 

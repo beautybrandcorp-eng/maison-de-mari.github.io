@@ -8,6 +8,7 @@ import { bottleIsOption, buyOptions } from "@/lib/buy";
 import { track, useAllAromas, useLiveLoaded } from "@/lib/live";
 import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
+import { useBottlePhoto, type BottleBox } from "@/lib/bottle-photo";
 import { useReviews } from "@/lib/reviews";
 import { ORDER_TG as TG } from "@/lib/contacts";
 import { GENDER_LABEL } from "@/data/aromas";
@@ -54,18 +55,11 @@ export function ExtraAroma() {
   const inCart = !!variant && items.some((i) => i.slug === a.slug && i.label === variant.label);
 
   return (
-    <div className="mx-auto grid max-w-[1100px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-2 lg:gap-16">
-      <motion.div
-        initial={{ opacity: 0, y: reduce ? 0 : 16 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.8, ease: EASE }}
-        className="relative mx-auto aspect-[4/5] w-full max-w-[26rem] overflow-hidden rounded-t-[999px] rounded-b-3xl bg-card/80 ring-1 ring-ink/[0.07]"
-      >
-        {a.photo && (
-          // eslint-disable-next-line @next/next/no-img-element
-          <img src={a.photo} alt={`${a.brand} ${a.name}`} className="absolute inset-0 size-full object-cover" />
-        )}
-      </motion.div>
+    <>
+      {/* ровный фон, как в окне аромата из каталога: лепные цветы не просвечивают сквозь стекло и этикетку */}
+      <div aria-hidden className="pointer-events-none fixed inset-0 bg-night" />
+      <div className="relative mx-auto grid max-w-[1100px] items-center gap-10 px-5 sm:px-8 lg:grid-cols-2 lg:gap-16">
+      <BottleScene src={a.photo} alt={`${a.brand} ${a.name}`} />
 
       <motion.div initial={{ opacity: 0, y: reduce ? 0 : 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.8, ease: EASE, delay: 0.1 }}>
         <Link href="/aromaty/" className="mb-8 inline-flex min-h-11 items-center text-[11px] font-medium uppercase tracking-[0.26em] text-soft transition-colors hover:text-ink">
@@ -128,7 +122,59 @@ export function ExtraAroma() {
           <ExtraReviews slug={a.slug} title={`${a.brand} ${a.name}`} />
         </section>
       </motion.div>
+      </div>
+    </>
+  );
+}
+
+/**
+ * Сцена как в окне аромата из каталога: сияние в цвет флакона, тонкая золотая арка, пол и отражение.
+ * Фото накладывается умножением: белое по краям и внутри стекла становится прозрачным, флакон просвечивает (в тёмной теме — как есть).
+ * У обёрток фото нет z-index: он отрезал бы его от фона, и умножать было бы не на что.
+ */
+function BottleScene({ src, alt }: { src?: string; alt: string }) {
+  const { aura, box } = useBottlePhoto(src);
+  return (
+    <div className="relative mx-auto mb-[8vh] mt-4 aspect-[2/3] h-[42vh] md:h-[56vh]">
+      <span
+        aria-hidden
+        className="pointer-events-none absolute left-1/2 top-[44%] aspect-square h-[82%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[60px]"
+        style={{ background: `radial-gradient(circle, ${aura} 0%, transparent 68%)`, opacity: 0.45 }}
+      />
+      <svg aria-hidden viewBox="0 0 200 300" preserveAspectRatio="none" className="pointer-events-none absolute left-1/2 top-[-4%] h-full w-[112%] -translate-x-1/2 overflow-visible">
+        <path d="M8,300 L8,100 A92,92 0 0 1 192,100 L192,300" fill="none" stroke="var(--color-gold)" strokeOpacity="0.5" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
+      </svg>
+      <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 h-[3%] w-[64%] -translate-x-1/2 translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-ink)_20%,transparent),transparent)]" />
+      <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 h-px w-[150%] -translate-x-1/2 bg-[linear-gradient(to_right,transparent,color-mix(in_srgb,var(--color-gold)_55%,transparent),transparent)]" />
+      {src && box && (
+        <>
+          <Bottle src={src} alt={alt} box={box} className="mix-blend-multiply dark:mix-blend-normal" />
+          {/* отражение флакона на глянцевом полу, быстро тает */}
+          <div aria-hidden className="refl-page pointer-events-none absolute left-0 top-full h-[16%] w-full -scale-y-100 overflow-hidden opacity-[0.14] mix-blend-multiply dark:mix-blend-normal">
+            <div className="absolute bottom-0 left-0 h-[625%] w-full">
+              <Bottle src={src} alt="" box={box} />
+            </div>
+          </div>
+        </>
+      )}
     </div>
+  );
+}
+
+/** флакон без пустых полей снимка: стоит на полу по центру, вписан в рамку 2:3 */
+function Bottle({ src, alt, box, className = "" }: { src: string; alt: string; box: BottleBox; className?: string }) {
+  const h = Math.min(1, 2 / 3 / box.ratio); // доля высоты рамки
+  const w = h * box.ratio * 1.5; // доля ширины рамки
+  const pc = (n: number) => `${(n * 100).toFixed(3)}%`;
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- фото из админки (Supabase)
+    <img
+      src={src}
+      alt={alt}
+      draggable={false}
+      className={`absolute max-w-none ${className}`}
+      style={{ width: pc(w / box.w), height: pc(h / box.h), left: pc((1 - w) / 2 - (box.x / box.w) * w), top: pc(1 - h - (box.y / box.h) * h) }}
+    />
   );
 }
 
