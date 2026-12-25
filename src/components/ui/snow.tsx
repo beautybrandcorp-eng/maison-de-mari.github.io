@@ -3,7 +3,7 @@
 import { usePathname } from "next/navigation";
 
 import { isCovered, onCovered } from "@/lib/cover";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { quality } from "@/lib/quality";
 
 /**
@@ -77,7 +77,21 @@ const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 /** в админке снега нет */
 export function Snow() {
   const path = usePathname();
-  if (path?.startsWith("/admin")) return null;
+  // снег — украшение: начинается, когда страница загрузилась, и не мешает ей появиться
+  const [on, setOn] = useState(false);
+  useEffect(() => {
+    let id = 0;
+    const later = () => {
+      id = window.setTimeout(() => setOn(true), 700);
+    };
+    if (document.readyState === "complete") later();
+    else window.addEventListener("load", later, { once: true });
+    return () => {
+      window.clearTimeout(id);
+      window.removeEventListener("load", later);
+    };
+  }, []);
+  if (!on || path?.startsWith("/admin")) return null;
   return <SnowLayers />;
 }
 

@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { motion, useReducedMotion } from "framer-motion";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { useHidden, useLiveLoaded } from "@/lib/live";
 import { quality, useQuality } from "@/lib/quality";
+import { whenSeen } from "@/lib/when-seen";
 import { HeroStories } from "./hero-stories";
 import { RevealText } from "./reveal-text";
 
@@ -15,12 +15,10 @@ import { RevealText } from "./reveal-text";
  * его можно крутить рукой, нажатие на флакон открывает его страницу; кнопка под столом ведёт во всю витрину.
  */
 const BASE = process.env.NEXT_PUBLIC_BASE_PATH ?? "";
-const EASE = [0.22, 1, 0.36, 1] as const;
 const LINE = "Любовь нельзя увидеть, её можно только почувствовать.";
 const ACCENT = "Как аромат.";
 
 export function HomeHero() {
-  const reduce = useReducedMotion();
   const router = useRouter();
   const host = useRef<HTMLDivElement>(null);
   const [ready, setReady] = useState(false);
@@ -67,11 +65,11 @@ export function HomeHero() {
         })
         // WebGL нет (старый телефон, отключено в браузере) или файл не загрузился — остаётся кадр стола, страница не падает
         .catch(() => {});
-    const idle = window.requestIdleCallback?.(start, { timeout: 1500 }) ?? window.setTimeout(start, 400);
+    // 3D — самое тяжёлое на странице: начинаем, когда всё остальное загрузилось и стол показался на экране
+    const cancel = whenSeen(el, start);
     return () => {
       gone = true;
-      if (window.cancelIdleCallback) window.cancelIdleCallback(idle);
-      else window.clearTimeout(idle);
+      cancel();
       ring?.dispose();
       liteRef.current = null;
     };
@@ -80,36 +78,33 @@ export function HomeHero() {
   useEffect(() => {
     if (tier) liteRef.current?.(tier === "lite");
   }, [tier]);
-  const rise = (i: number) => ({
-    initial: { opacity: 0, y: reduce ? 0 : 16 },
-    animate: { opacity: 1, y: 0 },
-    transition: { duration: 0.8, ease: EASE, delay: 0.15 + i * 0.1 },
-  });
+  // тексты и стол поднимаются по очереди — это CSS (.mdm-rise): первый экран виден сразу, не дожидаясь скриптов
+  const rise = (sec: number) => ({ "--d": `${sec}s` }) as CSSProperties;
 
   return (
     // стол на компьютере выходит за колонку вправо, до края окна — лишнее по ширине обрезаем, без горизонтальной прокрутки
     <div className="overflow-x-clip">
       <section className="relative mx-auto grid max-w-[1280px] items-center gap-12 px-5 pt-28 pb-16 sm:px-8 sm:pt-36 lg:min-h-[100svh] lg:grid-cols-[1.05fr_0.95fr] lg:gap-16 lg:pt-28 lg:pb-20">
         <div className="text-center lg:text-left">
-          <motion.p {...rise(0)} className="text-[11px] font-medium uppercase tracking-[0.32em] text-soft">
+          <p style={rise(0.05)} className="mdm-rise text-[11px] font-medium uppercase tracking-[0.32em] text-soft">
             Парфюмерный бутик · Ташкент
-          </motion.p>
+          </p>
           {/* заголовок появляется «чернилами», как «Бренды в бутике» (heading-smear.tsx), курсор его размазывает;
               две части — чтобы «Как аромат.» проявлялся своим золотым курсивом и чуть позже */}
           <h1
             aria-label={`${LINE} ${ACCENT}`}
             className="mt-6 font-serif text-[clamp(2.4rem,5.4vw,4.4rem)] font-light leading-[1.04] text-ink text-balance"
           >
-            <RevealText text={LINE} delay={0.15} />{" "}
+            <RevealText first text={LINE} delay={0.15} />{" "}
             <em className="text-gold">
-              <RevealText text={ACCENT} delay={1} />
+              <RevealText first text={ACCENT} delay={1} />
             </em>
           </h1>
-          <motion.p {...rise(2)} className="mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-soft lg:mx-0">
+          <p style={rise(0.15)} className="mdm-rise mx-auto mt-7 max-w-[34rem] text-[17px] leading-relaxed text-soft lg:mx-0">
             Распив 5 и 10 мл и полные флаконы: Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Заказы — в Telegram.
-          </motion.p>
+          </p>
 
-          <motion.div {...rise(3)} className="mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
+          <div style={rise(0.25)} className="mdm-rise mt-10 flex flex-col items-center gap-3 sm:flex-row sm:justify-center lg:justify-start">
             <Link
               href="/vitrina/"
               className="group relative inline-flex h-[52px] w-full items-center justify-center gap-3 overflow-hidden rounded-full bg-ink px-9 text-[11px] font-medium uppercase tracking-[0.28em] text-night transition-colors duration-500 hover:text-ink sm:w-auto"
@@ -128,7 +123,7 @@ export function HomeHero() {
             >
               Все ароматы
             </Link>
-          </motion.div>
+          </div>
 
           {/* истории бутика (как в Instagram): новинки, акции, реклама — выкладываются из админки */}
           <HeroStories delay={0.55} />
@@ -137,11 +132,9 @@ export function HomeHero() {
         {/* круглый стол витрины — без рамки, прямо на фоне страницы; под ним кнопка во всю витрину.
             На компьютере стол заполняет всю правую часть экрана: по высоте — весь первый экран, по ширине — колонку,
             весь промежуток слева (до текста) и поле справа, но не до самого края окна: не дальше 15rem за колонку */}
-        <motion.div
-          initial={{ opacity: 0, y: reduce ? 0 : 24, scale: reduce ? 1 : 0.98 }}
-          animate={{ opacity: 1, y: 0, scale: 1 }}
-          transition={{ duration: 1.1, ease: EASE, delay: 0.25 }}
-          className="mx-auto w-full max-w-[36rem] lg:relative lg:max-w-none lg:self-stretch"
+        <div
+          style={rise(0.1)}
+          className="mdm-rise mx-auto w-full max-w-[36rem] lg:relative lg:max-w-none lg:self-stretch"
         >
           <div className="flex flex-col items-center lg:absolute lg:inset-y-0 lg:-left-16 lg:right-[max(-15rem,min(0px,(1280px_-_100vw)/2))]">
             <div className="relative aspect-[16/10] w-full lg:aspect-auto lg:min-h-0 lg:flex-1">
@@ -173,7 +166,7 @@ export function HomeHero() {
               </svg>
             </Link>
           </div>
-        </motion.div>
+        </div>
       </section>
     </div>
   );

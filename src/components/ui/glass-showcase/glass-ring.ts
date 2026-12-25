@@ -105,6 +105,8 @@ export class GlassRing {
   private hd = new Map<number, { tex: THREE.Texture | null; used: number }>();
   private hdSrc = new Map<number, { url: string; pb: { setPic(t: THREE.Texture): void; pic: THREE.Texture } }>();
   private loader = new THREE.TextureLoader();
+  /** главная: фото флаконов ещё грузятся — кадры не рисуем */
+  private waiting = false;
   /** раскрытие витрины прокруткой: цель (от ScrollTrigger) и плавное текущее значение, 0 … 1 */
   private unfoldT = 0;
   /** флакон выбран изнутри витрины: только карточка — кольцо и камера стоят, соседи не расходятся */
@@ -181,6 +183,8 @@ export class GlassRing {
     // сглаживание: на мобильных видеокартах почти бесплатно; на слабой видеокарте ПК (большой экран) — дорого
     // сглаживание краёв всегда: без него тонкие золотые линии вращающегося стола «мерцают» лесенкой
     const r = (this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: "high-performance" }));
+    // проверка шейдеров нужна только при разработке: она останавливает страницу, пока видеокарта их собирает
+    r.debug.checkShaderErrors = process.env.NODE_ENV !== "production";
     r.setClearColor(0x000000, 0); // прозрачный — за витриной виден фон страницы (сетка)
     // на телефоне кольцо по ширине экрана и флаконы мелкие — рисуем в 2× (было 1.5×, выходило мыльно)
     r.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? 2 : 1.75));
@@ -219,7 +223,7 @@ export class GlassRing {
     // зал просторный: стол стоит посередине, между медальоном и стенами — свободный гипсовый пол;
     // на главной зала нет: круглый стол с флаконами стоит прямо на фоне страницы
     if (!this.hero) {
-      this.room = new Rotunda({ Rw: this.living.Rt * 3.3, Rm, yFloor: this.living.yFloor, base: this.root, aniso, onLoad: wake, title: true });
+      this.room = new Rotunda({ Rw: this.living.Rt * 3.3, Rm, yFloor: this.living.yFloor, base: this.root, aniso, onLoad: wake, title: true, small: touch });
       this.scene.add(this.room.group);
       this.scene.fog = this.room.fog;
       this.room.setDark(getTheme() === "dark", true);
@@ -245,8 +249,11 @@ export class GlassRing {
 
     const loader = new THREE.TextureLoader();
     let pending = specs.reduce((n, s) => n + ("photo" in s ? 2 : (s.label ? 1 : 0) + (s.photoCap ? 1 : 0)), 0);
+    // на главной, пока фото флаконов грузятся, виден готовый кадр стола — живой до конца загрузки не рисуем
+    this.waiting = this.hero && pending > 0;
     const done = () => {
       if (--pending === 0) {
+        this.waiting = false;
         this.ev.onReady();
         if (this.introT < 0) this.introT = this.hero ? 20 : 0;
         if (this.hero && this.alive) {
@@ -264,7 +271,16 @@ export class GlassRing {
         this.loop();
       });
     const tload = (url: string, srgb: boolean) => {
-      const t = loader.load(`${this.root}${url}`, done, undefined, done);
+      // фото уходят в видеокарту по одному, по мере загрузки, — а не все разом в первом кадре (страница замирала)
+      const t: THREE.Texture = loader.load(
+        `${this.root}${url}`,
+        () => {
+          if (!this.disposed) this.renderer.initTexture(t);
+          done();
+        },
+        undefined,
+        done,
+      );
       if (srgb) t.colorSpace = THREE.SRGBColorSpace;
       t.anisotropy = 8;
       this.extra.push(t);
@@ -738,7 +754,7 @@ export class GlassRing {
   private loop() {
     // любое действие (мышь, касание, прокрутка, тема) будит замершую воду
     this.still = 0;
-    if (this.raf || !this.visible || this.disposed || isCovered()) return;
+    if (this.raf || this.waiting || !this.visible || this.disposed || isCovered()) return;
     const tick = (t: number) => {
       this.raf = 0;
       if (!this.visible || this.disposed || isCovered()) return;

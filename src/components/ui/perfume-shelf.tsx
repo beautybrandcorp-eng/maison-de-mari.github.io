@@ -19,6 +19,7 @@ import { SectionHead } from "./section-head";
 import { AnimatePresence, LayoutGroup, animate, motion, useMotionValue, useReducedMotion, useTransform, type MotionValue } from "framer-motion";
 import { ChevronLeft, Minus, Plus } from "lucide-react";
 import { aromas as ALL, FRONT_ONLY, GENDER_LABEL, minSum, minUsd, type AromaWithImages, type Gender } from "@/data/aromas";
+import { brandHref } from "@/data/catalog";
 import { PHOTO, photoSrc, thumbSrc } from "@/data/photos";
 import { DETAILS, NOTE, type Note } from "@/data/notes";
 import { useAura } from "@/lib/bottle-photo";
@@ -116,6 +117,18 @@ function TurnableBottle({ a, spin, priority }: { a: AromaWithImages; spin?: Moti
   );
 }
 
+/** бренд над названием: ведёт на свою страницу — там все его ароматы */
+function BrandName({ brand }: { brand: string }) {
+  const href = brandHref(brand);
+  const cls = "text-[11px] font-medium uppercase tracking-[0.36em] text-gold";
+  if (!href) return <p className={cls}>{brand}</p>;
+  return (
+    <Link prefetch={false} href={href} className={`-my-3 inline-flex min-h-11 items-center ${cls} underline decoration-transparent underline-offset-4 transition-colors duration-300 hover:decoration-gold/60`}>
+      {brand}
+    </Link>
+  );
+}
+
 function smooth(e0: number, e1: number, x: number) {
   const t = Math.min(1, Math.max(0, (x - e0) / (e1 - e0)));
   return t * t * (3 - 2 * t);
@@ -146,8 +159,8 @@ export function PerfumeShelf({ items: all = ALL, initial = null }: { items?: Aro
   useGSAP(
     () => {
       const mm = gsap.matchMedia();
-      mm.add(MOTION_OK, () => {
-        gsap.utils.toArray<HTMLElement>("[data-shelf-row]").forEach((row) => {
+      mm.add(MOTION_OK, (ctx) => {
+        const build = (row: HTMLElement) => {
           const tl = gsap.timeline({ scrollTrigger: { trigger: row, start: "top 88%", once: true } });
           // тихо: сначала стекло полки прочерчивается от центра к краям, затем флаконы проступают из лёгкой дымки
           // и чуть опускаются на стекло (от центра полки к краям), по стеклу проходит блик, последними — подписи
@@ -162,7 +175,19 @@ export function PerfumeShelf({ items: all = ALL, initial = null }: { items?: Aro
             )
             .from(row.querySelectorAll("[data-shelf-label]"), { autoAlpha: 0, y: 6, duration: 1.1, ease: "power2.out", stagger: { each: 0.12, from: "center" } }, 0.85);
           gsap.fromTo(row, { y: 34 }, { y: -34, ease: "none", scrollTrigger: { trigger: row, start: "top bottom", end: "bottom top", scrub: true } });
-        });
+        };
+        // анимацию полки заводим, когда до неё осталось меньше экрана: все сразу при открытии страницы — телефон замирал
+        const io = new IntersectionObserver(
+          (es) =>
+            es.forEach((e) => {
+              if (!e.isIntersecting) return;
+              io.unobserve(e.target);
+              ctx.add(() => build(e.target as HTMLElement));
+            }),
+          { rootMargin: "60% 0px" },
+        );
+        gsap.utils.toArray<HTMLElement>("[data-shelf-row]").forEach((row) => io.observe(row));
+        return () => io.disconnect();
       });
       return () => mm.revert();
     },
@@ -625,7 +650,7 @@ function AromaPage({ a: base, main, onClose }: { a: AromaWithImages; main: boole
           <ShareButton a={a} />
 
           <motion.div variants={pageItem} className="flex items-center justify-between gap-4">
-            <p className="text-[11px] font-medium uppercase tracking-[0.36em] text-gold">{a.brand}</p>
+            <BrandName brand={a.brand} />
             {/* в избранное — страница /izbrannoe */}
             <FavHeart slug={a.slug} name={`${a.brand} ${a.name}`} className="-my-3" />
           </motion.div>

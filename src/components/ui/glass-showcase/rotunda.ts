@@ -39,7 +39,7 @@ export class Rotunda {
   private fogFrom = new THREE.Color();
   private fogTo = new THREE.Color();
 
-  constructor(opts: { Rw: number; Rm: number; yFloor: number; base: string; aniso: number; onLoad: () => void; title?: boolean; titleScale?: number }) {
+  constructor(opts: { Rw: number; Rm: number; yFloor: number; base: string; aniso: number; onLoad: () => void; /** телефон: фото стены вдвое легче, на его экране разницы нет */ small?: boolean; title?: boolean; titleScale?: number }) {
     const { Rw, Rm, yFloor } = opts;
     this.Rw = Rw;
     const k = <T extends { dispose(): void }>(x: T) => (this.keep.push(x), x);
@@ -86,13 +86,13 @@ export class Rotunda {
     );
 
     // стены: букеты по кругу; высоту и число букетов подгоняет fit() под кадр
-    this.wallTex = tex("/room/greek-wall.webp");
+    this.wallTex = tex(`/room/${opts.small ? "m/" : ""}greek-wall.webp`);
     this.wallTex.wrapS = THREE.RepeatWrapping;
     this.wall = mesh(new THREE.CylinderGeometry(Rw, Rw, 1, 384, 1, true).translate(0, 0.5, 0), mat({ map: this.wallTex, side: THREE.BackSide }));
     this.wall.position.y = yFloor;
     if (opts.title) {
       // пролёт с надписью — поверх одного пролёта стены, ровно по его границам (геометрию строит fit())
-      const t = tex("/room/greek-wall-title.webp");
+      const t = tex(`/room/${opts.small ? "m/" : ""}greek-wall-title.webp`);
       // изнутри цилиндра картинка зеркальна — разворачиваем
       t.repeat.set(-1, 1);
       t.offset.set(1, 0);

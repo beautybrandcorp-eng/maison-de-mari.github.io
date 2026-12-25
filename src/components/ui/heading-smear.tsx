@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
-import * as THREE from "three";
+import { bindQuad, getGL, Program, quad, rgb } from "@/lib/mini-gl";
 import { smearTargets, onSmearTargets } from "@/lib/smear";
 import { onTheme } from "@/lib/theme";
 
@@ -16,6 +16,7 @@ import { onTheme } from "@/lib/theme";
  * 2) Курсор размазывает текст: за мышью — «течение» (симуляция 128×128), каждая точка заголовка берёт текст
  *    18 раз назад по течению и усредняет — буквы тянутся шлейфом и собираются, когда течение стихает.
  *
+ * Если заголовок уже виден (телефон медленно загрузил скрипты, и буквы проявились сами), чернилами его не перерисовываем.
  * Пока ничего не появляется и мышь не движется у заголовков — ни одного кадра. При «уменьшить движение» — выключено.
  */
 
@@ -26,8 +27,9 @@ const SIM = 128;
 const REVEAL = 4; // с — появление, как у них
 
 const fullVert = /* glsl */ `
-varying vec2 vUv;
-void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }`;
+in vec2 pos;
+out vec2 vUv;
+void main(){ vUv = pos + 0.5; gl_Position = vec4(pos * 2.0, 0.0, 1.0); }`;
 
 const flowFrag = /* glsl */ `
 precision highp float;
@@ -36,19 +38,29 @@ uniform vec2 uMouse;
 uniform vec2 uVel;
 uniform float uAspect;
 uniform float uDiss;
-varying vec2 vUv;
+in vec2 vUv;
+out vec4 color;
 void main(){
-  vec2 v = texture2D(tPrev, vUv).xy;
-  vec2 adv = texture2D(tPrev, vUv - v * 0.012).xy * uDiss;
+  vec2 v = texture(tPrev, vUv).xy;
+  vec2 adv = texture(tPrev, vUv - v * 0.012).xy * uDiss;
   vec2 d = vUv - uMouse; d.x *= uAspect;
   float f = smoothstep(0.11, 0.0, length(d));
   adv = mix(adv, uVel, f * min(1.0, length(uVel) * 4.0));
-  gl_FragColor = vec4(adv, 0.0, 1.0);
+  color = vec4(adv, 0.0, 1.0);
 }`;
 
+/** прямоугольник заголовка: uAt — левый верхний угол на экране, uSize — размер, uWin — экран, всё в px */
 const quadVert = /* glsl */ `
-varying vec2 vUv;
-void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`;
+in vec2 pos;
+uniform vec2 uAt;
+uniform vec2 uSize;
+uniform vec2 uWin;
+out vec2 vUv;
+void main(){
+  vUv = pos + 0.5;
+  vec2 px = uAt + vec2(pos.x + 0.5, 0.5 - pos.y) * uSize;
+  gl_Position = vec4(px.x / uWin.x * 2.0 - 1.0, 1.0 - px.y / uWin.y * 2.0, 0.0, 1.0);
+}`;
 
 const textFrag = /* glsl */ `
 precision highp float;
@@ -64,7 +76,8 @@ uniform float uAlpha;
 uniform float uMode;       // 0 — размазывание, 1 — появление
 uniform vec3 uProg;        // толщина, прозрачность, маска: 0..1
 uniform float uSeed;
-varying vec2 vUv;
+in vec2 vUv;
+out vec4 color;
 
 float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
 float vnoise(vec2 p){
@@ -77,16 +90,16 @@ float remap(float v, float a, float b, float c, float d){ return c + (d - c) * (
 
 void main(){
   if (uMode < 0.5) {
-    vec2 flow = texture2D(tFlow, gl_FragCoord.xy / uRes).xy;
+    vec2 flow = texture(tFlow, gl_FragCoord.xy / uRes).xy;
     vec2 off = flow * 95.0 / uSize;
     float j = hash(gl_FragCoord.xy);
     float acc = 0.0;
     for (int i = 0; i < 18; i++) {
       float t = (float(i) + j) / 18.0;
-      acc += texture2D(tText, vUv - off * t).a;
+      acc += texture(tText, vUv - off * t).a;
     }
     float a = acc / 18.0 * uAlpha;
-    gl_FragColor = vec4(uColor * a, a);
+    color = vec4(uColor * a, a);
     return;
   }
   // координаты в самом тексте (как layoutUv у них), выровненные по квадрату
@@ -110,12 +123,12 @@ void main(){
   // тонкие буквы → полная толщина: порог по «расстоянию» опускается к краю
   // размытая копия: в сердцевине толстых штрихов ~0.5, у края ~0.1 — порог 0.42 оставляет тонкие сердцевины,
   // 0.27 — примерно обычная толщина; ближе к концу плавно переходим на точную копию
-  float sig = texture2D(tDist, vUv).a - mix(0.44, 0.27, thick);
+  float sig = texture(tDist, vUv).a - mix(0.44, 0.27, thick);
   float edge = clamp(sig / max(fwidth(sig), 1e-4) + 0.5, 0.0, 1.0);
   // набухли полностью — переходим на точную копию (у размытой тонкие засечки пропадают)
-  float sharp = texture2D(tText, vUv).a;
+  float sharp = texture(tText, vUv).a;
   float a = mix(edge, sharp, smoothstep(0.55, 1.0, thick)) * fade * mask * uAlpha;
-  gl_FragColor = vec4(uColor * a, a);
+  color = vec4(uColor * a, a);
 }`;
 
 /** cubic-bezier, как в CSS: прогресс времени → прогресс анимации */
@@ -146,8 +159,13 @@ const E_MASK = bezier(0, 0.316, 0.4063, 0.959);
 
 type Item = {
   el: HTMLElement;
-  mesh: THREE.Mesh<THREE.PlaneGeometry, THREE.ShaderMaterial>;
-  texs: THREE.Texture[];
+  /** точная и размытая копии текста (у размазывания — одна и та же) */
+  sharp: WebGLTexture;
+  dist: WebGLTexture;
+  color: [number, number, number];
+  box: [number, number];
+  prog: [number, number, number];
+  seed: number;
   mode: "smear" | "reveal";
   t0: number;
   /** длительность появления, с */
@@ -164,11 +182,6 @@ function opacityOf(el: HTMLElement) {
   return o;
 }
 
-const toRGB = (css: string) => {
-  const m = css.match(/[\d.]+/g) ?? ["0", "0", "0"];
-  return new THREE.Vector3(+m[0] / 255, +m[1] / 255, +m[2] / 255);
-};
-
 export function HeadingSmear() {
   const ref = useRef<HTMLCanvasElement>(null);
 
@@ -180,32 +193,36 @@ export function HeadingSmear() {
 
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     // WebGL нет (старый телефон, отключено в браузере) — заголовки остаются обычным текстом, страница не падает
-    let r: THREE.WebGLRenderer;
-    try {
-      r = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: false, premultipliedAlpha: true, powerPreference: "low-power" });
-    } catch {
-      return;
-    }
-    r.setPixelRatio(dpr);
-    r.setClearColor(0x000000, 0);
-    r.autoClear = false;
+    const gl = getGL(cv, { alpha: true, premultipliedAlpha: true, powerPreference: "low-power" });
+    if (!gl) return;
+    cv.style.visibility = "hidden"; // пустой холст во весь экран браузеру не показываем
+    const buf = bindQuad(gl);
+    const textProg = new Program(gl, quadVert, textFrag);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
 
-    const opts = { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false };
-    let fa = new THREE.WebGLRenderTarget(SIM, SIM, opts);
-    let fb = new THREE.WebGLRenderTarget(SIM, SIM, opts);
-    const flowMat = new THREE.ShaderMaterial({
-      uniforms: { tPrev: { value: fa.texture }, uMouse: { value: new THREE.Vector2(-1, -1) }, uVel: { value: new THREE.Vector2() }, uAspect: { value: 1 }, uDiss: { value: 0.955 } },
-      vertexShader: fullVert,
-      fragmentShader: flowFrag,
-    });
-    const fullGeo = new THREE.PlaneGeometry(2, 2);
-    const flowScene = new THREE.Scene();
-    flowScene.add(new THREE.Mesh(fullGeo, flowMat));
-    const cam2 = new THREE.Camera();
-
-    const scene = new THREE.Scene();
-    const cam = new THREE.OrthographicCamera(0, 1, 0, -1, -1, 1);
-    const quadGeo = new THREE.PlaneGeometry(1, 1);
+    // «течение» нужно только мыши: на телефоне его не заводим
+    type Target = { tex: WebGLTexture; fb: WebGLFramebuffer };
+    const target = (): Target => {
+      const tex = gl.createTexture()!;
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA16F, SIM, SIM, 0, gl.RGBA, gl.HALF_FLOAT, null);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const)
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
+      const fb = gl.createFramebuffer()!;
+      gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+      gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+      return { tex, fb };
+    };
+    let flow: { prog: Program; a: Target; b: Target } | null = null;
+    const flowing = () => {
+      if (!flow) {
+        if (!gl.getExtension("EXT_color_buffer_float")) gl.getExtension("EXT_color_buffer_half_float");
+        flow = { prog: new Program(gl, fullVert, flowFrag), a: target(), b: target() };
+      }
+      return flow;
+    };
     const items = new Map<HTMLElement, Item>();
 
     let W = 0;
@@ -213,14 +230,15 @@ export function HeadingSmear() {
     const resize = () => {
       W = window.innerWidth;
       H = window.innerHeight;
-      r.setSize(W, H, false);
-      cam.right = W;
-      cam.bottom = -H;
-      cam.updateProjectionMatrix();
-      flowMat.uniforms.uAspect.value = W / H;
+      cv.width = Math.floor(W * dpr);
+      cv.height = Math.floor(H * dpr);
     };
-    resize();
-    window.addEventListener("resize", resize);
+    // холст во весь экран — память видеокарты: заводим его, только когда есть что рисовать
+    const sized = () => {
+      if (cv.width !== Math.floor(window.innerWidth * dpr) || cv.height !== Math.floor(window.innerHeight * dpr)) resize();
+    };
+    const onResize = () => items.size && resize();
+    window.addEventListener("resize", onResize);
 
     /** копия заголовка: каждая буква на своём месте, тем же шрифтом; blur > 0 — размытая («расстояние») */
     const paint = (el: HTMLElement, box: DOMRect, blur: number) => {
@@ -248,10 +266,13 @@ export function HeadingSmear() {
         if (b.right > box.right + 1) return; // спрятано многоточием
         x.fillText(ch, b.left - box.left + PAD - OFF, b.top - box.top + PAD + asc);
       });
-      const t = new THREE.CanvasTexture(c);
-      t.colorSpace = THREE.NoColorSpace;
-      t.minFilter = THREE.LinearFilter;
-      t.generateMipmaps = false;
+      const t = gl.createTexture()!;
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
+      gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, c);
+      for (const [k, v] of [[gl.TEXTURE_MIN_FILTER, gl.LINEAR], [gl.TEXTURE_MAG_FILTER, gl.LINEAR], [gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE], [gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE]] as const)
+        gl.texParameteri(gl.TEXTURE_2D, k, v);
       return t;
     };
 
@@ -261,39 +282,20 @@ export function HeadingSmear() {
       const fs = parseFloat(getComputedStyle(el).fontSize);
       const sharp = paint(el, box, 0);
       const dist = mode === "reveal" ? paint(el, box, Math.max(1.2, fs * 0.045)) : sharp;
-      const mat = new THREE.ShaderMaterial({
-        uniforms: {
-          tText: { value: sharp },
-          tDist: { value: dist },
-          tFlow: { value: fa.texture },
-          uRes: { value: new THREE.Vector2(W * dpr, H * dpr) },
-          uSize: { value: new THREE.Vector2(1, 1) },
-          uBox: { value: new THREE.Vector2(box.width, box.height) },
-          uPad: { value: PAD },
-          uColor: { value: toRGB(color) },
-          uAlpha: { value: 1 },
-          uMode: { value: mode === "reveal" ? 1 : 0 },
-          uProg: { value: new THREE.Vector3() },
-          uSeed: { value: Math.random() * 50 },
-        },
-        vertexShader: quadVert,
-        fragmentShader: textFrag,
-        transparent: true,
-        depthTest: false,
-        blending: THREE.CustomBlending,
-        blendSrc: THREE.OneFactor,
-        blendDst: THREE.OneMinusSrcAlphaFactor,
-      });
-      const mesh = new THREE.Mesh(quadGeo, mat);
-      scene.add(mesh);
-      return { el, mesh, texs: dist === sharp ? [sharp] : [sharp, dist], mode, t0: performance.now() + delay * 1000, dur };
+      return {
+        el, sharp, dist, mode, dur,
+        color: rgb(color),
+        box: [box.width, box.height],
+        prog: [0, 0, 0],
+        seed: Math.random() * 50,
+        t0: performance.now() + delay * 1000,
+      };
     };
 
     const drop = (it: Item) => {
       it.el.style.color = "";
-      scene.remove(it.mesh);
-      it.mesh.material.dispose();
-      it.texs.forEach((t) => t.dispose());
+      gl.deleteTexture(it.sharp);
+      if (it.dist !== it.sharp) gl.deleteTexture(it.dist);
       items.delete(it.el);
     };
     const dropSmears = () => items.forEach((it) => it.mode === "smear" && drop(it));
@@ -315,7 +317,8 @@ export function HeadingSmear() {
         else if (now - it.t0 > it.dur * 1000) drop(it); // появился — настоящий текст на место
       });
       if (!items.size) {
-        r.clear();
+        gl.clearColor(0, 0, 0, 0);
+        gl.clear(gl.COLOR_BUFFER_BIT);
         // Safari не всегда показывает кадр, в котором только очистка, — копия «зависала» поверх страницы; прячем холст
         cv.style.visibility = "hidden";
         return;
@@ -326,35 +329,50 @@ export function HeadingSmear() {
         const vy = mouse.py > -1e3 ? (mouse.y - mouse.py) / 40 : 0;
         mouse.px = mouse.x;
         mouse.py = mouse.y;
-        flowMat.uniforms.tPrev.value = fa.texture;
-        flowMat.uniforms.uMouse.value.set(mouse.x / W, 1 - mouse.y / H);
-        flowMat.uniforms.uVel.value.set(Math.max(-1, Math.min(1, vx)), Math.max(-1, Math.min(1, -vy)));
-        r.setRenderTarget(fb);
-        r.render(flowScene, cam2);
-        r.setRenderTarget(null);
-        [fa, fb] = [fb, fa];
+        const f = flowing();
+        gl.bindFramebuffer(gl.FRAMEBUFFER, f.b.fb);
+        gl.viewport(0, 0, SIM, SIM);
+        gl.disable(gl.BLEND);
+        f.prog
+          .use()
+          .tex("tPrev", 0, f.a.tex)
+          .set("uMouse", [mouse.x / W, 1 - mouse.y / H])
+          .set("uVel", [Math.max(-1, Math.min(1, vx)), Math.max(-1, Math.min(1, -vy))])
+          .set("uAspect", W / H)
+          .set("uDiss", 0.955);
+        quad(gl);
+        gl.enable(gl.BLEND);
+        gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+        [f.a, f.b] = [f.b, f.a];
       }
-      r.clear();
+      gl.viewport(0, 0, cv.width, cv.height);
+      gl.clearColor(0, 0, 0, 0);
+      gl.clear(gl.COLOR_BUFFER_BIT);
+      textProg.use().set("uRes", [W * dpr, H * dpr]).set("uWin", [W, H]).set("uPad", PAD);
       items.forEach((it) => {
         const b = it.el.getBoundingClientRect();
-        const w = b.width + PAD * 2;
-        const h = b.height + PAD * 2;
-        it.mesh.position.set(b.left - PAD + w / 2, -(b.top - PAD + h / 2), 0);
-        it.mesh.scale.set(w, h, 1);
-        const u = it.mesh.material.uniforms;
-        u.tFlow.value = fa.texture;
-        u.uSize.value.set(w, h);
-        u.uRes.value.set(W * dpr, H * dpr);
-        u.uAlpha.value = opacityOf(it.el);
         if (it.mode === "reveal") {
           const p = Math.max(0, (now - it.t0) / (it.dur * 1000));
-          u.uProg.value.set(E_THICK(p), E_FADE(p), E_MASK(p));
+          it.prog = [E_THICK(p), E_FADE(p), E_MASK(p)];
         }
+        textProg
+          .tex("tText", 0, it.sharp)
+          .tex("tDist", 1, it.dist)
+          .tex("tFlow", 2, flow?.a.tex ?? it.sharp)
+          .set("uAt", [b.left - PAD, b.top - PAD])
+          .set("uSize", [b.width + PAD * 2, b.height + PAD * 2])
+          .set("uBox", it.box)
+          .set("uColor", it.color)
+          .set("uAlpha", opacityOf(it.el))
+          .set("uMode", it.mode === "reveal" ? 1 : 0)
+          .set("uProg", it.prog)
+          .set("uSeed", it.seed);
+        quad(gl);
       });
-      r.render(scene, cam);
       raf = requestAnimationFrame(tick);
     };
     const wake = () => {
+      sized();
       if (!raf) raf = requestAnimationFrame(tick);
     };
 
@@ -367,6 +385,9 @@ export function HeadingSmear() {
           const el = e.target as HTMLElement;
           io.unobserve(el);
           if (parseFloat(getComputedStyle(el).fontSize) < MIN_PX) return; // мелкий — своё появление по буквам
+          // буквы уже проявились сами, пока грузились скрипты, — второй раз не играем
+          const ch = el.querySelector<HTMLElement>("[data-ch]");
+          if (ch && parseFloat(getComputedStyle(ch).opacity) > 0.3) return;
           const color = getComputedStyle(el).color;
           el.style.color = "transparent";
           const delay = parseFloat(el.dataset.inkDelay ?? "0") || 0;
@@ -430,7 +451,7 @@ export function HeadingSmear() {
       dropSmears();
       items.forEach((it) => {
         it.el.style.color = "";
-        it.mesh.material.uniforms.uColor.value = toRGB(getComputedStyle(it.el).color);
+        it.color = rgb(getComputedStyle(it.el).color);
         it.el.style.color = "transparent";
       });
     });
@@ -440,15 +461,18 @@ export function HeadingSmear() {
       io.disconnect();
       offTargets();
       window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("resize", resize);
+      window.removeEventListener("resize", onResize);
       offTheme();
       items.forEach(drop);
-      fa.dispose();
-      fb.dispose();
-      flowMat.dispose();
-      fullGeo.dispose();
-      quadGeo.dispose();
-      r.dispose();
+      if (flow) {
+        flow.prog.dispose();
+        for (const x of [flow.a, flow.b]) {
+          gl.deleteFramebuffer(x.fb);
+          gl.deleteTexture(x.tex);
+        }
+      }
+      textProg.dispose();
+      gl.deleteBuffer(buf);
     };
   }, []);
 

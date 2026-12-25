@@ -156,3 +156,53 @@ body {
   }
 }
 
+/* буквы заголовков проявляются волной (reveal-text.tsx): --ch-d — когда начать, --ch-t — сколько проявляться */
+.mdm-ch {
+  opacity: 0;
+}
+[data-wave="on"] > * > .mdm-ch {
+  opacity: 1;
+  transition: opacity var(--ch-t) linear var(--ch-d);
+}
+[data-wave="first"] > * > .mdm-ch {
+  animation: mdm-fade var(--ch-t) linear var(--ch-d) both;
+}
+/* первый экран главной: блоки поднимаются по очереди (--d) сразу, как страница показалась, — без ожидания скриптов */
+.mdm-rise {
+  animation: mdm-rise 0.8s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both;
+}
+@keyframes mdm-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mdm-rise {
+  from {
+    opacity: 0;
+    transform: translateY(16px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mdm-ch,
+  .mdm-rise {
+    opacity: 1 !important;
+    animation: none !important;
+    transition: none !important;
+  }
+}
+/* телефон: размытие под плитками на странице не видно (фон под ними — спокойная бумага), а снег заставлял бы
+   видеокарту пересчитывать его каждый кадр; у меню, панелей и окон размытие остаётся */
+@media (pointer: coarse) {
+  .backdrop-blur-\[2px\],
+  .backdrop-blur-sm {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}

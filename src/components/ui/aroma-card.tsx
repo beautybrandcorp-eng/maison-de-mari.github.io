@@ -24,13 +24,7 @@ export const priceFrom = (a: AromaWithImages) =>
 /** арка карточки: полукруг во всю ширину; под флакон — отступы 24 px по бокам и снизу, 40 px сверху (классы bottle ниже) */
 const CARD_ARCH = (w: number, h: number) => ({ maxW: w - 48, maxH: h - 64, rx: w / 2, ry: w / 2, base: h - 24 - w / 2 });
 
-export const plural = (n: number) => {
-  const d = n % 10;
-  const h = n % 100;
-  if (d === 1 && h !== 11) return "аромат";
-  if (d >= 2 && d <= 4 && (h < 12 || h > 14)) return "аромата";
-  return "ароматов";
-};
+export { plural } from "./plural";
 
 /** ссылка на аромат: у ароматов из кода — своя страница, у новых из админки — общая страница /aromat/?s=… */
 export const aromaHref = (a: LiveAroma) =>

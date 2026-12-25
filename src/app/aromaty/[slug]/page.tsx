@@ -3,6 +3,7 @@ import { PHOTO } from "@/data/photos";
 import { notFound } from "next/navigation";
 import { PerfumeShelf } from "@/components/ui/perfume-shelf";
 import { aromas, getAroma } from "@/data/aromas";
+import { brandSlug } from "@/data/catalog";
 import { JsonLd } from "@/components/ui/json-ld";
 import { SITE } from "@/lib/site";
 
@@ -60,6 +61,17 @@ export default async function AromaPage({ params }: { params: Promise<{ slug: st
           image: `${SITE}${PHOTO.has(slug) ? `/photos/${slug}.webp` : `/models/${slug}-front.webp`}`,
           url,
           ...(offers.length ? { offers } : {}),
+        }}
+      />
+      <JsonLd
+        data={{
+          "@context": "https://schema.org",
+          "@type": "BreadcrumbList",
+          itemListElement: [
+            { "@type": "ListItem", position: 1, name: "Бренды", item: `${SITE}/brendy/` },
+            { "@type": "ListItem", position: 2, name: a.brand, item: `${SITE}/brendy/${brandSlug(a.brand)}/` },
+            { "@type": "ListItem", position: 3, name: a.name, item: url },
+          ],
         }}
       />
       <PerfumeShelf initial={slug} />

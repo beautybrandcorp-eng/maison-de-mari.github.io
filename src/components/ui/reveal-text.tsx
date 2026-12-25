@@ -1,7 +1,6 @@
 "use client";
 
-import { motion, useReducedMotion } from "framer-motion";
-import { Fragment, useEffect, useRef } from "react";
+import { Fragment, useEffect, useRef, useState, type CSSProperties } from "react";
 import { addSmearTarget, removeSmearTarget } from "@/lib/smear";
 
 /**
@@ -10,6 +9,7 @@ import { addSmearTarget, removeSmearTarget } from "@/lib/smear";
  * из прозрачности, и каждая начинает раньше, чем закончилась предыдущая, — мягкая волна света по строке.
  * Только прозрачность, без сдвигов. Срабатывает, когда текст попадает на экран (один раз),
  * или сразу при монтировании (inView=false). Для экранного диктора — весь текст целиком (aria-label).
+ * Волну букв рисует CSS (.mdm-ch в globals.css): на медленном телефоне ей не нужно ждать скриптов (first).
  */
 type Props = {
   text: string;
@@ -20,6 +20,8 @@ type Props = {
   stagger?: number;
   /** запускать при появлении на экране (true) или сразу при монтировании (false) */
   inView?: boolean;
+  /** заголовок первого экрана: буквы проявляются сразу, как страница показалась, — до загрузки скриптов */
+  first?: boolean;
   /** появление «чернилами» и для текста, который появляется при монтировании (названия ароматов) */
   ink?: boolean;
   /** длительность «чернил», с (по умолчанию 4, как у immersive-g) */
@@ -32,22 +34,33 @@ const OVERLAP = 0.2;
 export function RevealText({
   text,
   className = "",
-  as = "span",
+  as: Tag = "span",
   delay = 0,
   inView = true,
+  first = false,
   ink = false,
   inkTime,
 }: Props) {
-  const reduce = useReducedMotion();
-  const Tag = motion[as];
   // крупные заголовки курсор «размазывает» (heading-smear.tsx)
   const el = useRef<HTMLElement>(null);
+  const [on, setOn] = useState(false);
   useEffect(() => {
     const n = el.current;
     if (!n) return;
     addSmearTarget(n);
     return () => removeSmearTarget(n);
   }, []);
+  useEffect(() => {
+    const n = el.current;
+    if (!n || first || on) return;
+    if (!inView) {
+      const id = requestAnimationFrame(() => setOn(true));
+      return () => cancelAnimationFrame(id);
+    }
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setOn(true), { threshold: 0.5 });
+    io.observe(n);
+    return () => io.disconnect();
+  }, [first, inView, on]);
   const words = text.split(" ");
   const n = Math.max(1, text.replace(/\s/g, "").length);
   // вся волна: короткие подписи — быстро, длинные строки — дольше, но не тянуть
@@ -59,37 +72,21 @@ export function RevealText({
       className={className}
       aria-label={text}
       // крупные заголовки, появляющиеся на экране, рисует «чернилами» heading-smear.tsx (буквы ниже — запасной вариант)
-      data-ink={(inView || ink) && !reduce ? "" : undefined}
+      data-ink={inView || ink ? "" : undefined}
       data-ink-delay={delay || undefined}
       data-ink-time={inkTime}
+      data-wave={first ? "first" : on ? "on" : "off"}
+      style={{ "--ch-t": `${(total * (1 / n + OVERLAP)).toFixed(3)}s` } as CSSProperties}
     >
       {words.map((w, wi) => (
         // пробел — снаружи «неразрывного» слова, иначе длинное название не переносится на новую строку
         <Fragment key={`${w}-${wi}`}>
           <span aria-hidden className="whitespace-nowrap">
-            {Array.from(w).map((ch, ci) => {
-              const k = i++;
-              return (
-                <motion.span
-                  key={ci}
-                  data-ch
-                  initial={reduce ? false : { opacity: 0 }}
-                  {...(inView
-                    ? {
-                        whileInView: { opacity: 1 },
-                        viewport: { once: true, amount: 0.5 },
-                      }
-                    : { animate: { opacity: 1 } })}
-                  transition={{
-                    duration: total * (1 / n + OVERLAP),
-                    delay: delay + (total * k) / n,
-                    ease: "linear",
-                  }}
-                >
-                  {ch}
-                </motion.span>
-              );
-            })}
+            {Array.from(w).map((ch, ci) => (
+              <span key={ci} data-ch className="mdm-ch" style={{ "--ch-d": `${(delay + (total * i++) / n).toFixed(3)}s` } as CSSProperties}>
+                {ch}
+              </span>
+            ))}
           </span>
           {wi < words.length - 1 ? " " : ""}
         </Fragment>

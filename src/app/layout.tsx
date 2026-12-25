@@ -10,6 +10,7 @@ import { SiteFooter } from "@/components/ui/site-footer";
 import { CartDrawer } from "@/components/ui/cart-drawer";
 import { OrderReceiptHost } from "@/components/ui/order-receipt";
 import { JsonLd } from "@/components/ui/json-ld";
+import { CHANNEL_TG, PHONE, STORES } from "@/lib/contacts";
 import { OG_IMAGE, SITE } from "@/lib/site";
 
 const jost = Jost({ subsets: ["latin", "cyrillic"], variable: "--font-jost", display: "swap" });
@@ -25,9 +26,9 @@ export const metadata: Metadata = {
   // подтверждение владельца сайта в Google Search Console — не удалять, иначе доступ пропадёт
   verification: { google: "j-tRbOK3fvKBRET_rCABsSx-o2VrKNq1IsT43y7wqkY" },
   // заголовок и описание в поиске Google и Яндекса: словами, которыми ищут
-  title: "Maison De Mari — парфюмерия и распив духов в Ташкенте",
+  title: "Maison De Mari — парфюмерный бутик в Ташкенте: духи и распив",
   description:
-    "Парфюмерный бутик в Ташкенте: распив духов 5 и 10 мл и полные флаконы под заказ — Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Доставка по Ташкенту.",
+    "Парфюмерный бутик Maison De Mari в Ташкенте: распив духов 5 и 10 мл и полные флаконы под заказ — Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Доставка по Ташкенту.",
   openGraph: {
     title: "Maison De Mari — парфюмерный бутик в Ташкенте",
     description: "Распив 5 и 10 мл и полные флаконы. Любовь нельзя увидеть — её можно только почувствовать. Как аромат.",
@@ -49,23 +50,49 @@ export const viewport: Viewport = {
   viewportFit: "cover",
 };
 
+/** минуты от полуночи → «10:00» */
+const hhmm = (m: number) => `${String(Math.floor(m / 60)).padStart(2, "0")}:${String(m % 60).padStart(2, "0")}`;
+
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="ru" className={`${jost.variable} ${serif.variable} ${script.variable} ${gilda.variable}`} suppressHydrationWarning>
       <body>
-        {/* для поисковиков: бутик в Ташкенте, заказы в Telegram */}
+        {/* для поисковиков: имя сайта (и как его ещё пишут), бутик и два магазина с адресами, часами и телефоном */}
         <JsonLd
           data={{
             "@context": "https://schema.org",
-            "@type": "Store",
-            name: "Maison De Mari",
-            description: "Парфюмерный бутик в Ташкенте: распив 5 и 10 мл и полные флаконы под заказ.",
-            url: `${SITE}/`,
-            logo: `${SITE}/icon-512.png`,
-            image: `${SITE}${OG_IMAGE.url}`,
-            address: { "@type": "PostalAddress", addressLocality: "Ташкент", addressCountry: "UZ" },
-            areaServed: "Ташкент",
-            sameAs: ["https://t.me/Maisondemari"],
+            "@graph": [
+              { "@type": "WebSite", "@id": `${SITE}/#site`, url: `${SITE}/`, name: "Maison De Mari", alternateName: ["Maison de Mari Tashkent", "Мезон де Мари", "MDM"], inLanguage: "ru", publisher: { "@id": `${SITE}/#org` } },
+              {
+                "@type": "Organization",
+                "@id": `${SITE}/#org`,
+                name: "Maison De Mari",
+                alternateName: "Мезон де Мари",
+                description: "Парфюмерный бутик в Ташкенте: распив 5 и 10 мл и полные флаконы под заказ.",
+                url: `${SITE}/`,
+                logo: `${SITE}/icon-512.png`,
+                image: `${SITE}${OG_IMAGE.url}`,
+                telephone: PHONE,
+                sameAs: [CHANNEL_TG],
+              },
+              ...STORES.map((s, i) => ({
+                "@type": "Store",
+                "@id": `${SITE}/#store-${i + 1}`,
+                name: `Maison De Mari — парфюмерный бутик, ${s.badge}`,
+                url: `${SITE}/`,
+                image: `${SITE}${OG_IMAGE.url}`,
+                telephone: PHONE,
+                parentOrganization: { "@id": `${SITE}/#org` },
+                address: { "@type": "PostalAddress", streetAddress: s.address, addressLocality: "Ташкент", addressCountry: "UZ" },
+                areaServed: "Ташкент",
+                openingHoursSpecification: {
+                  "@type": "OpeningHoursSpecification",
+                  dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"],
+                  opens: hhmm(s.hours[0]),
+                  closes: hhmm(s.hours[1]),
+                },
+              })),
+            ],
           }}
         />
         {/* фон сайта (кроме 3D-витрины) — бумага с гипсовым рельефом (розы и жасмин, лаванда и пионы, ирисы и роза) */}

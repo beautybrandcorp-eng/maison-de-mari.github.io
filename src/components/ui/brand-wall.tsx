@@ -111,6 +111,15 @@ export function BrandWall() {
     return () => ro.disconnect();
   }, []);
   const hidden = (i: number) => !open && i >= cols * ROWS_SHUT;
+  // логотипы (29 файлов) грузим, когда стена подошла к экрану, а не вместе с первым экраном
+  const [near, setNear] = useState(false);
+  useEffect(() => {
+    const ul = list.current;
+    if (!ul || near) return;
+    const io = new IntersectionObserver((e) => e.some((x) => x.isIntersecting) && setNear(true), { rootMargin: "800px" });
+    io.observe(ul);
+    return () => io.disconnect();
+  }, [near]);
 
   // Высота в покое задана классами (свёрнутая считается в CSS — без скачка при загрузке), а переход между
   // двумя высотами — анимацией: от нынешней высоты к высоте всей стены или двух рядов.
@@ -181,7 +190,7 @@ export function BrandWall() {
             >
               {BRANDS.map((b, i) => (
                 <motion.li key={b.name} variants={cell} inert={hidden(i)}>
-                  <Tile b={b} on={sel === b.name} onClick={() => pick(b.name)} />
+                  <Tile b={b} on={sel === b.name} near={near} onClick={() => pick(b.name)} />
                 </motion.li>
               ))}
               {/* две плитки-действия занимают все пустые места последнего ряда — стена без дыр на любой ширине */}
@@ -261,8 +270,10 @@ export function BrandWall() {
   );
 }
 
+const mask = (L: Logo) => `url(${BASE}/brands/${L.file}.webp)`;
+
 /** плитка бренда: квадрат с фирменным логотипом; состояния rest / hover / on передаются вниз вариантами */
-function Tile({ b, on, onClick }: { b: Brand; on: boolean; onClick: () => void }) {
+function Tile({ b, on, near, onClick }: { b: Brand; on: boolean; near: boolean; onClick: () => void }) {
   const reduce = useReducedMotion();
   const L = b.logo;
   const color = on ? "bg-ink" : "bg-ink/85 group-hover:bg-gold group-focus-visible:bg-gold";
@@ -314,8 +325,7 @@ function Tile({ b, on, onClick }: { b: Brand; on: boolean; onClick: () => void }
           className={`relative block transition-colors duration-500 ${color}`}
           style={{
             ...logoBox(L),
-            WebkitMaskImage: `url(${BASE}/brands/${L.file}.webp)`,
-            maskImage: `url(${BASE}/brands/${L.file}.webp)`,
+            ...(near ? { WebkitMaskImage: mask(L), maskImage: mask(L) } : { opacity: 0 }),
             WebkitMaskSize: "contain",
             maskSize: "contain",
             WebkitMaskRepeat: "no-repeat",

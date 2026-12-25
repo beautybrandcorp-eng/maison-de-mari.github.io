@@ -114,6 +114,8 @@ export function upload(file: File, token: string, folder: string, onProgress?: (
     x.setRequestHeader("Authorization", `Bearer ${token}`);
     x.setRequestHeader("Content-Type", file.type || "application/octet-stream");
     x.setRequestHeader("x-upsert", "true");
+    // имя файла каждый раз новое — браузер покупателя хранит фото год и не скачивает его заново
+    x.setRequestHeader("cache-control", "max-age=31536000");
     if (onProgress) x.upload.onprogress = (e) => e.lengthComputable && onProgress(e.loaded / e.total);
     x.onload = () => (x.status < 300 ? resolve(`${SB_URL}/storage/v1/object/public/mdm-images/${path}`) : reject(new Error(`upload ${x.status}`)));
     x.onerror = () => reject(new Error("upload network"));

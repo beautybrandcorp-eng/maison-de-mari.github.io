@@ -15,6 +15,17 @@ const label = "text-[11px] font-medium uppercase tracking-[0.3em] text-gold";
 const body = "text-[15px] leading-relaxed text-soft";
 const link = "text-ink underline decoration-gold/40 underline-offset-4 transition-colors hover:decoration-gold";
 
+/** подборки, бренды и страницы на других языках — ссылки с каждой страницы (по ним ходят и поисковики) */
+const CATALOG: { href: string; label: string; lang?: string }[] = [
+  { href: "/brendy/", label: "Бренды" },
+  { href: "/duhi/raspiv/", label: "Распив духов" },
+  { href: "/duhi/zhenskie/", label: "Женские духи" },
+  { href: "/duhi/muzhskie/", label: "Мужские духи" },
+  { href: "/duhi/nishevye/", label: "Нишевая парфюмерия" },
+  { href: "/uz/", label: "O‘zbekcha", lang: "uz" },
+  { href: "/en/", label: "English", lang: "en" },
+];
+
 export function SiteFooter() {
   return (
     <footer aria-label="Подвал сайта" className="relative">
@@ -78,7 +89,14 @@ export function SiteFooter() {
           </section>
         </div>
 
-        <div className="mt-14 flex flex-col gap-5 border-t border-ink/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
+        <nav aria-label="Каталог в подвале" className="mt-14 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-ink/10 pt-6 text-[13px]">
+          {CATALOG.map((c) => (
+            <Link key={c.href} prefetch={false} href={c.href} lang={c.lang} className={`min-h-11 content-center ${link}`}>
+              {c.label}
+            </Link>
+          ))}
+        </nav>
+        <div className="mt-4 flex flex-col gap-5 border-t border-ink/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
           <nav aria-label="Разделы в подвале" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
             <Link href="/" className={`min-h-11 content-center ${link}`}>
               Главная
