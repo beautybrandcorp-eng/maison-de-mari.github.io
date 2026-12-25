@@ -6,7 +6,8 @@ import { rest, supabaseEnabled } from "./supabase";
 
 /**
  * Данные из админки на сайте (Supabase, таблицы mdm_*): правки цен и наличия, новые ароматы, уведомления, истории.
- * Сайт статический: эти данные подтягиваются в браузере один раз за визит (кэш в sessionStorage на 5 минут).
+ * Сайт статический: эти данные подтягиваются в браузере: сразу показываем сохранённые (sessionStorage),
+ * а свежие догружаем в фоне — при каждой загрузке страницы и при возвращении на вкладку (не чаще раза в FRESH).
  * Нет базы (ключи не заданы) или она недоступна — сайт работает как раньше, на данных из кода.
  * Здесь же — отправка заказа в базу и события для аналитики (без имён и телефонов).
  */
@@ -70,9 +71,15 @@ export type LiveAroma = AromaWithImages & { soldOut?: boolean; photo?: string; e
 
 type Remote = { aromas: AromaRow[]; news: NewsRow[]; stories: StoryRow[] };
 const CACHE = "mdm-live-5";
-const TTL = 5 * 60_000;
+/** при возвращении на вкладку данные моложе этого не перезапрашиваем (при загрузке страницы — всегда) */
+const FRESH = 10_000;
 let data: Remote | null = null;
 let started = false;
+/** когда данные последний раз пришли из базы */
+let fetchedAt = 0;
+let loading = false;
+/** номер запроса: ответ, начатый до правки в админке, не должен затереть новое */
+let turn = 0;
 const subs = new Set<() => void>();
 
 function load() {
@@ -81,15 +88,30 @@ function load() {
   try {
     const raw = window.sessionStorage.getItem(CACHE);
     if (raw) {
-      const c = JSON.parse(raw) as { at: number; d: Remote };
-      if (Date.now() - c.at < TTL) {
-        data = c.d;
-        return;
-      }
+      data = (JSON.parse(raw) as { d: Remote }).d;
     }
   } catch {
     /* нет кэша — грузим */
   }
+  refresh();
+  if (!watching) {
+    watching = true;
+    document.addEventListener("visibilitychange", () => {
+      if (document.visibilityState === "visible") refresh();
+    });
+    // «Назад» в Safari возвращает страницу из памяти без загрузки
+    window.addEventListener("pageshow", (e) => {
+      if (e.persisted) refresh();
+    });
+  }
+}
+let watching = false;
+
+/** свежие данные из базы в фоне; на экране до ответа остаётся то, что уже есть */
+function refresh() {
+  if (loading || Date.now() - fetchedAt < FRESH) return;
+  loading = true;
+  const my = ++turn;
   // не дольше 8 секунд (старые Safari не знают AbortSignal.timeout — там без ограничения)
   const signal = typeof AbortSignal.timeout === "function" ? AbortSignal.timeout(8000) : undefined;
   Promise.all([
@@ -98,19 +120,28 @@ function load() {
     rest<NewsRow[]>("mdm_news?select=*&published=eq.true&order=created_at.desc&limit=30", { signal }),
     // истории: база сама отдаёт только опубликованные и не истёкшие; нет таблицы — просто без историй
     // «Актуальное» — те же строки с kind=highlight и без срока
-    rest<StoryRow[]>("mdm_stories?select=id,created_at,title,slides,href,cta,published,expires_at,kind,cover,sort&order=created_at.desc&limit=60", { signal }).catch(() => []),
+    rest<StoryRow[]>("mdm_stories?select=id,created_at,title,slides,href,cta,published,expires_at,kind,cover,sort&order=created_at.desc&limit=60", { signal }).catch(() => data?.stories ?? []),
   ])
     .then(([a, n, st]) => {
-      data = { aromas: a ?? [], news: n ?? [], stories: st ?? [] };
+      if (my !== turn) return;
+      loading = false;
+      fetchedAt = Date.now();
+      const next: Remote = { aromas: a ?? [], news: n ?? [], stories: st ?? [] };
+      // ничего не поменялось — страницу не перерисовываем
+      const same = data !== null && JSON.stringify(data) === JSON.stringify(next);
+      if (!same) data = next;
       try {
-        window.sessionStorage.setItem(CACHE, JSON.stringify({ at: Date.now(), d: data }));
+        window.sessionStorage.setItem(CACHE, JSON.stringify({ d: next }));
       } catch {
         /* без кэша */
       }
-      subs.forEach((f) => f());
+      if (!same) subs.forEach((f) => f());
     })
     .catch(() => {
-      // база недоступна — остаёмся на данных из кода (пустой ответ: витрины не ждут его бесконечно)
+      if (my !== turn) return;
+      loading = false;
+      // база недоступна — остаёмся на сохранённых данных, а без них — на данных из кода (пустой ответ: витрины не ждут его бесконечно)
+      if (data) return;
       data = { aromas: [], news: [], stories: [] };
       subs.forEach((f) => f());
     });
@@ -125,6 +156,9 @@ export function dropLiveCache() {
   }
   started = false;
   data = null;
+  fetchedAt = 0;
+  loading = false;
+  turn++;
   load();
 }
 
@@ -219,7 +253,7 @@ export function useLiveNews(): NewsRow[] {
 
 const NO_STORIES: StoryRow[] = [];
 const unexpired = (list: StoryRow[], now = Date.now()) => list.filter((x) => x.slides?.length && (!x.expires_at || Date.parse(x.expires_at) > now));
-/** истории из админки (новые сверху); срок ещё раз проверяем здесь — кэш вкладки живёт 5 минут */
+/** истории из админки (новые сверху); срок ещё раз проверяем здесь — вкладка может быть открыта долго */
 export function useLiveStories(): StoryRow[] {
   const r = useRemote();
   return useMemo(() => unexpired(r?.stories ?? NO_STORIES), [r]);

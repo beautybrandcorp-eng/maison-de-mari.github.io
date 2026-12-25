@@ -32,9 +32,11 @@ export function ExtraAroma() {
   const [v, setV] = useState(0);
   const items = useCart();
 
+  // фоновое обновление данных — не новый просмотр
+  const found = a?.slug;
   useEffect(() => {
-    if (a) track("view", a.slug);
-  }, [a]);
+    if (found) track("view", found);
+  }, [found]);
 
   if (!a)
     return (
