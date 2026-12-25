@@ -22,6 +22,7 @@ import { aromas as ALL, FRONT_ONLY, GENDER_LABEL, minSum, minUsd, type AromaWith
 import { PHOTO, photoSrc, thumbSrc } from "@/data/photos";
 import { DETAILS, NOTE, type Note } from "@/data/notes";
 import { useAura } from "@/lib/bottle-photo";
+import { BottleImg } from "./bottle-img";
 import { MOODS, MOOD_OF, MOOD_TITLE } from "@/data/moods";
 import { cart, cartPanel, sum, useCart } from "@/lib/cart";
 import { FavHeart } from "./fav-heart";
@@ -251,16 +252,17 @@ export function PerfumeShelf({ items: all = ALL, initial = null }: { items?: Aro
                             className="relative block aspect-[2/3] w-full rounded-xl outline-none focus-visible:ring-2 focus-visible:ring-gold"
                           >
                             {a.photo ? (
-                              // eslint-disable-next-line @next/next/no-img-element -- фото из админки (Supabase)
-                              <img
-                                src={a.photo}
-                                alt=""
-                                loading="lazy"
-                                decoding="async"
-                                draggable={false}
-                                // светлый фон фото растворяется в стене (multiply); в тёмной теме — фото как есть
-                                className="absolute inset-0 size-full rounded-xl object-contain object-bottom mix-blend-multiply dark:mix-blend-normal"
-                              />
+                              <>
+                                <BottleImg src={a.photo} className="absolute inset-0 size-full object-contain object-bottom" />
+                                {/* отражение в стекле полки — как у флаконов каталога ниже */}
+                                <span aria-hidden className="refl-shelf pointer-events-none absolute inset-x-0 top-full h-[18%] overflow-hidden opacity-40">
+                                  <BottleImg
+                                    src={a.photo}
+                                    className="absolute inset-x-0 bottom-full h-[556%] w-full object-contain object-bottom"
+                                    style={{ transformOrigin: "50% 100%", transform: "scaleY(-1)" }}
+                                  />
+                                </span>
+                              </>
                             ) : null}
                           </Link>
                         </motion.div>

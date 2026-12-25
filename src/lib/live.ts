@@ -19,6 +19,8 @@ export type AromaRow = {
   name: string | null;
   description: string | null;
   image: string | null;
+  /** второе фото — карточка показывает его при наведении мышки (колонки может ещё не быть — тогда пусто) */
+  mood?: string | null;
   variants: { label: string; price: number }[] | null;
   bottle: string | null;
   sold_out: boolean;
@@ -66,8 +68,8 @@ export type StoryRow = {
   updated_at?: string | null;
 };
 
-/** аромат с учётом админки: soldOut — «нет в наличии», photo — фото нового аромата, extra — его нет в коде */
-export type LiveAroma = AromaWithImages & { soldOut?: boolean; photo?: string; extra?: boolean };
+/** аромат с учётом админки: soldOut — «нет в наличии», photo — фото нового аромата, mood — второе фото (при наведении), extra — его нет в коде */
+export type LiveAroma = AromaWithImages & { soldOut?: boolean; photo?: string; mood?: string; extra?: boolean };
 
 type Remote = { aromas: AromaRow[]; news: NewsRow[]; stories: StoryRow[] };
 const CACHE = "mdm-live-5";
@@ -201,6 +203,7 @@ export function applyRow(a: AromaWithImages, o?: AromaRow): LiveAroma {
     price: variants?.length ? Math.min(...variants.map((v) => v.price)) : a.price,
     bottle: o.bottle ?? a.bottle,
     gender: o.gender ?? a.gender,
+    mood: o.mood ?? undefined,
     soldOut: o.sold_out,
   };
 }
@@ -220,6 +223,7 @@ export function rowToAroma(o: AromaRow): LiveAroma {
     post: 0,
     images: o.image ? [o.image] : [],
     photo: o.image ?? undefined,
+    mood: o.mood ?? undefined,
     soldOut: o.sold_out,
     extra: true,
   };

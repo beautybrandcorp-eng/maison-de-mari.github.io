@@ -1,5 +1,6 @@
 "use client";
 
+import { useArchScale, useBottleCut } from "@/lib/bottle-photo";
 import Link from "next/link";
 import { AnimatePresence, motion, useMotionValue, useReducedMotion, useTransform, type PanInfo } from "framer-motion";
 import { useCallback, useEffect, useRef, useState } from "react";
@@ -441,6 +442,9 @@ function tint(img: HTMLImageElement): string | null {
   }
 }
 
+/** арка «поста» (svg 200×300 внутри: отступы 13% по бокам и 9% снизу); флакон — до 62% ширины и 82% высоты сцены */
+const POST_ARCH = (w: number, h: number) => ({ maxW: w * 0.62, maxH: h * 0.82, rx: (94 / 200) * 0.74 * w, ry: (94 / 300) * 0.91 * h, base: (1 - 96 / 300) * 0.91 * h });
+
 /**
  * «Пост» аромата для Новинок — как рекламная карточка бутика и страница аромата на сайте: светлая студия цвета
  * слоновой кости, золотая арка-ниша, флакон стоит на полу с отражением, за ним мягкое свечение его цвета;
@@ -452,8 +456,13 @@ function ProductSlide({ slide, onReady }: { slide: Slide; onReady: () => void })
   const reduce = useReducedMotion();
   const img = useRef<HTMLImageElement>(null);
   const [glow, setGlow] = useState<string | null>(null);
+  // фото из админки обрабатываем на месте: фон убран — тот же «пост», что у каталога
+  const own = useBottleCut(slide.cut ? undefined : slide.src || undefined);
+  const cut = slide.cut || !!own?.cut;
+  const [scene, fit] = useArchScale(own?.shape, POST_ARCH);
+  const src = slide.cut ? slide.src : own?.url;
   const loaded = (i: HTMLImageElement) => {
-    if (slide.cut) setGlow(tint(i));
+    if (cut) setGlow(tint(i));
     onReady();
   };
   useEffect(() => {
@@ -483,6 +492,7 @@ function ProductSlide({ slide, onReady }: { slide: Slide; onReady: () => void })
 
       {/* сцена: арка, флакон, пол и отражение; медленный «наезд камеры» */}
       <motion.div
+        ref={scene}
         className="relative mx-auto mt-[max(5.25rem,12%)] min-h-0 w-full flex-1"
         initial={{ scale: 1 }}
         animate={{ scale: reduce ? 1 : 1.045 }}
@@ -502,12 +512,12 @@ function ProductSlide({ slide, onReady }: { slide: Slide; onReady: () => void })
           </svg>
         </motion.div>
 
-        {slide.cut ? (
+        {!src ? null : cut ? (
           <>
-            <div className="absolute inset-x-0 top-[9%] bottom-[9%] flex items-end justify-center">
+            <div className="absolute inset-x-0 top-[9%] bottom-[9%] flex origin-bottom items-end justify-center" style={{ transform: `scale(${fit})` }}>
               <motion.img
                 ref={img}
-                src={slide.src}
+                src={src}
                 alt={`${slide.brand ?? ""} ${slide.name ?? ""}`.trim()}
                 draggable={false}
                 onLoad={(e) => loaded(e.currentTarget)}
@@ -526,8 +536,10 @@ function ProductSlide({ slide, onReady }: { slide: Slide; onReady: () => void })
               animate={{ opacity: 0.16 }}
               transition={{ duration: 1, ease: EASE, delay: 0.6 }}
             >
-              {/* eslint-disable-next-line @next/next/no-img-element -- отражение того же фото */}
-              <img src={slide.src} alt="" draggable={false} className="absolute left-1/2 top-0 h-[911%] w-auto max-w-[62%] -translate-x-1/2 -scale-y-100 object-contain object-bottom" />
+              <div className="absolute inset-0 origin-top" style={{ transform: `scale(${fit})` }}>
+                {/* eslint-disable-next-line @next/next/no-img-element -- отражение того же фото */}
+                <img src={src} alt="" draggable={false} className="absolute left-1/2 top-0 h-[911%] w-auto max-w-[62%] -translate-x-1/2 -scale-y-100 object-contain object-bottom" />
+              </div>
             </motion.div>
           </>
         ) : (
@@ -539,7 +551,7 @@ function ProductSlide({ slide, onReady }: { slide: Slide; onReady: () => void })
             transition={{ duration: 1.1, ease: EASE, delay: 0.1 }}
           >
             {/* eslint-disable-next-line @next/next/no-img-element -- фото из админки */}
-            <img ref={img} src={slide.src} alt={`${slide.brand ?? ""} ${slide.name ?? ""}`.trim()} draggable={false} onLoad={(e) => loaded(e.currentTarget)} onError={onReady} className="size-full object-cover" />
+            <img ref={img} src={src} alt={`${slide.brand ?? ""} ${slide.name ?? ""}`.trim()} draggable={false} onLoad={(e) => loaded(e.currentTarget)} onError={onReady} className="size-full object-cover" />
           </motion.div>
         )}
 

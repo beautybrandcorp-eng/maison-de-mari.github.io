@@ -1,5 +1,6 @@
 "use client";
 
+import { useBottleCut } from "./bottle-photo";
 import { useMemo, useSyncExternalStore } from "react";
 import { GENDER_LABEL, minUsd } from "@/data/aromas";
 import { DETAILS } from "@/data/notes";
@@ -68,6 +69,8 @@ const priceLine = (a: LiveAroma) =>
 export function useSiteStories(): Story[] {
   const live = useLiveStories();
   const all = useAllAromas();
+  // обложка «Новинок» — первый новый аромат, с вырезанным фоном
+  const cover = useBottleCut(all.find((a) => a.extra && a.photo)?.photo);
   return useMemo(() => {
     // новинки: добавленные в админке — первыми, дальше ароматы из кода по номеру поста в канале
     const fresh = [...all]
@@ -96,8 +99,8 @@ export function useSiteStories(): Story[] {
     const first = fresh[0];
     if (first) {
       const mood = first.extra ? null : hoverSrc(first.slug);
-      arrivals.cover = first.extra ? first.photo : (mood ?? thumbSrc(first.slug));
-      if (!first.extra && !mood) arrivals.coverFit = "contain";
+      arrivals.cover = first.extra ? (cover?.url ?? first.photo) : (mood ?? thumbSrc(first.slug));
+      if (first.extra ? cover?.cut : !mood) arrivals.coverFit = "contain";
     }
     const how: Story = { id: "site-how", title: "Как заказать", icon: "bag", highlight: true, slides: HOW };
     const rows = live.map(rowToStory);
@@ -105,7 +108,7 @@ export function useSiteStories(): Story[] {
     const sortOf = new Map(live.map((r) => [r.id, r.sort ?? 0]));
     const highlights = rows.filter((s) => s.highlight).sort((a, b) => (sortOf.get(a.id) ?? 0) - (sortOf.get(b.id) ?? 0));
     return [...rows.filter((s) => !s.highlight), ...(arrivals.slides.length ? [arrivals] : []), ...highlights, how];
-  }, [live, all]);
+  }, [live, all, cover]);
 }
 
 /* ---------- просмотренные слайды (в этом браузере) ---------- */

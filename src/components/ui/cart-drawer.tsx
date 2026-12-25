@@ -1,6 +1,7 @@
 "use client";
 
 import { photoSrc } from "@/data/photos";
+import { BottleImg } from "./bottle-img";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
@@ -232,6 +233,7 @@ function ListStep({ items, onCheckout }: { items: CartItem[]; onCheckout: () => 
 
 export function Row({ item: i }: { item: CartItem }) {
   const a = BY_SLUG.get(i.slug);
+  const photo = "max-h-24 max-w-16 object-contain drop-shadow-[0_10px_12px_rgba(40,25,10,.18)]";
   return (
     <motion.li
       layout
@@ -242,8 +244,12 @@ export function Row({ item: i }: { item: CartItem }) {
       className="flex gap-4 border-b border-ink/10 py-5 last:border-b-0"
     >
       <div className="grid h-24 w-16 shrink-0 place-items-center">
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={i.img ?? photoSrc(i.slug)} alt="" loading="lazy" className="max-h-full max-w-full object-contain drop-shadow-[0_10px_12px_rgba(40,25,10,.18)]" />
+        {i.img && !a ? (
+          <BottleImg src={i.img} className={photo} />
+        ) : (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={i.img ?? photoSrc(i.slug)} alt="" loading="lazy" className={photo} />
+        )}
       </div>
       <div className="flex min-w-0 flex-1 flex-col">
         <div className="flex items-start justify-between gap-2">

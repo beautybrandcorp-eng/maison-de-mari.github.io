@@ -8,7 +8,7 @@ import { bottleIsOption, buyOptions } from "@/lib/buy";
 import { track, useAllAromas, useLiveLoaded } from "@/lib/live";
 import { FavHeart } from "./fav-heart";
 import { AromaReviews } from "./aroma-reviews";
-import { useBottlePhoto, type BottleBox } from "@/lib/bottle-photo";
+import { archScale, useBottleCut } from "@/lib/bottle-photo";
 import { useReviews } from "@/lib/reviews";
 import { ORDER_TG as TG } from "@/lib/contacts";
 import { GENDER_LABEL } from "@/data/aromas";
@@ -127,54 +127,39 @@ export function ExtraAroma() {
   );
 }
 
+/** арка сцены в долях её высоты (рамка 2:3, пол — нижний край); соответствует svg ниже: 112% ширины, сдвиг −4%, дуга 92 из 200×300 */
+const ARCH = { maxW: 2 / 3, maxH: 1, rx: (92 / 200) * 1.12 * (2 / 3), ry: 92 / 300, base: 1.04 - 100 / 300 };
+
 /**
  * Сцена как в окне аромата из каталога: сияние в цвет флакона, тонкая золотая арка, пол и отражение.
- * Фото накладывается умножением: белое по краям и внутри стекла становится прозрачным, флакон просвечивает (в тёмной теме — как есть).
- * У обёрток фото нет z-index: он отрезал бы его от фона, и умножать было бы не на что.
  */
 function BottleScene({ src, alt }: { src?: string; alt: string }) {
-  const { aura, box } = useBottlePhoto(src);
+  const cut = useBottleCut(src);
+  const fit = cut?.shape ? { transform: `scale(${archScale(cut.shape, ARCH)})`, transformOrigin: "50% 100%" } : undefined;
   return (
     <div className="relative mx-auto mb-[8vh] mt-4 aspect-[2/3] h-[42vh] md:h-[56vh]">
       <span
         aria-hidden
         className="pointer-events-none absolute left-1/2 top-[44%] aspect-square h-[82%] -translate-x-1/2 -translate-y-1/2 rounded-full blur-[60px]"
-        style={{ background: `radial-gradient(circle, ${aura} 0%, transparent 68%)`, opacity: 0.45 }}
+        style={{ background: `radial-gradient(circle, ${cut?.aura ?? "rgba(201,164,99,0.55)"} 0%, transparent 68%)`, opacity: 0.45 }}
       />
       <svg aria-hidden viewBox="0 0 200 300" preserveAspectRatio="none" className="pointer-events-none absolute left-1/2 top-[-4%] h-full w-[112%] -translate-x-1/2 overflow-visible">
         <path d="M8,300 L8,100 A92,92 0 0 1 192,100 L192,300" fill="none" stroke="var(--color-gold)" strokeOpacity="0.5" strokeWidth="0.6" vectorEffect="non-scaling-stroke" />
       </svg>
       <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 h-[3%] w-[64%] -translate-x-1/2 translate-y-1/2 rounded-[50%] bg-[radial-gradient(closest-side,color-mix(in_srgb,var(--color-ink)_20%,transparent),transparent)]" />
       <span aria-hidden className="pointer-events-none absolute bottom-0 left-1/2 h-px w-[150%] -translate-x-1/2 bg-[linear-gradient(to_right,transparent,color-mix(in_srgb,var(--color-gold)_55%,transparent),transparent)]" />
-      {src && box && (
-        <>
-          <Bottle src={src} alt={alt} box={box} className="mix-blend-multiply dark:mix-blend-normal" />
-          {/* отражение флакона на глянцевом полу, быстро тает */}
-          <div aria-hidden className="refl-page pointer-events-none absolute left-0 top-full h-[16%] w-full -scale-y-100 overflow-hidden opacity-[0.14] mix-blend-multiply dark:mix-blend-normal">
-            <div className="absolute bottom-0 left-0 h-[625%] w-full">
-              <Bottle src={src} alt="" box={box} />
-            </div>
-          </div>
-        </>
+      {cut && (
+        // eslint-disable-next-line @next/next/no-img-element -- фото из админки (Supabase)
+        <img src={cut.url} alt={alt} draggable={false} style={fit} className="absolute inset-0 size-full object-contain object-bottom" />
+      )}
+      {/* отражение флакона на глянцевом полу, быстро тает */}
+      {cut?.cut && (
+        <div aria-hidden className="refl-page pointer-events-none absolute left-0 top-full h-[16%] w-full -scale-y-100 overflow-hidden opacity-[0.14]">
+          {/* eslint-disable-next-line @next/next/no-img-element -- то же фото, отражённое */}
+          <img src={cut.url} alt="" draggable={false} style={fit} className="absolute bottom-0 left-0 h-[625%] w-full object-contain object-bottom" />
+        </div>
       )}
     </div>
-  );
-}
-
-/** флакон без пустых полей снимка: стоит на полу по центру, вписан в рамку 2:3 */
-function Bottle({ src, alt, box, className = "" }: { src: string; alt: string; box: BottleBox; className?: string }) {
-  const h = Math.min(1, 2 / 3 / box.ratio); // доля высоты рамки
-  const w = h * box.ratio * 1.5; // доля ширины рамки
-  const pc = (n: number) => `${(n * 100).toFixed(3)}%`;
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- фото из админки (Supabase)
-    <img
-      src={src}
-      alt={alt}
-      draggable={false}
-      className={`absolute max-w-none ${className}`}
-      style={{ width: pc(w / box.w), height: pc(h / box.h), left: pc((1 - w) / 2 - (box.x / box.w) * w), top: pc(1 - h - (box.y / box.h) * h) }}
-    />
   );
 }
 

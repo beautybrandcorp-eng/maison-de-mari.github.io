@@ -14,6 +14,8 @@ type Item = {
   name: string;
   gender: Gender;
   image: string;
+  /** второе фото, загруженное в админке */
+  mood?: string;
   variants?: { label: string; price: number }[];
   usd?: { label: string; usd: number }[];
   bottle?: string;
@@ -43,7 +45,7 @@ const SHOW: [Show, string][] = [
 /** в архиве или удалён навсегда — в списке ароматов не показываем */
 export const archived = (r?: AromaRowEx) => !!r && (!!r.deleted_at || !!r.gone);
 /** строка меняет сам аромат (цены, название, наличие…), а не только скрывает его */
-const changes = (r: AromaRowEx) => !!(r.brand || r.name || r.description || r.image || r.variants?.length || r.bottle || r.sold_out || r.gender);
+const changes = (r: AromaRowEx) => !!(r.brand || r.name || r.description || r.image || r.mood || r.variants?.length || r.bottle || r.sold_out || r.gender);
 
 const I = {
   edit: "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4Zm9.5-13.5 4 4",
@@ -94,6 +96,7 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
           description: r.description ?? a.description.ru,
           variants: r.variants?.length ? r.variants : a.variants,
           bottle: r.bottle ?? a.bottle,
+          mood: r.mood ?? undefined,
           soldOut: r.sold_out,
           origin: changes(r) ? "edited" : "catalog",
           hidden: !r.published,
@@ -111,6 +114,7 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
           name: r.name ?? r.slug,
           gender: r.gender ?? "unisex",
           image: r.image ?? "",
+          mood: r.mood ?? undefined,
           variants: r.variants ?? undefined,
           bottle: r.bottle ?? undefined,
           description: r.description ?? "",
@@ -141,7 +145,7 @@ export function AromasAdmin({ api, rows, onAdd, onArchive, onChange }: { api: Ap
       slug: p.slug,
       isCatalog: p.origin !== "admin",
       hasEdit: p.origin === "edited",
-      aroma: { brand: p.brand, name: p.name, gender: p.gender, variants: p.variants, usd: p.usd, bottle: p.bottle, description: p.description, image: p.image, soldOut: p.soldOut },
+      aroma: { brand: p.brand, name: p.name, gender: p.gender, variants: p.variants, usd: p.usd, bottle: p.bottle, description: p.description, image: p.image, mood: p.mood, soldOut: p.soldOut },
       original: p.original,
       onDone: () => setEditing(null),
     });

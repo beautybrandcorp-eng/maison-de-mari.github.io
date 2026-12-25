@@ -4,12 +4,13 @@ import Link from "next/link";
 import { minSum, minUsd, type AromaWithImages } from "@/data/aromas";
 import { sum } from "@/lib/cart";
 import { hoverSrc, photoSrc } from "@/data/photos";
+import { BottleImg } from "./bottle-img";
 import { FavHeart } from "./fav-heart";
 import { useLiveAroma, type LiveAroma } from "@/lib/live";
 
 /**
  * Карточка аромата в сетках (семейства, поиск, избранное): фото флакона в арке, бренд, название, цена — ведёт на страницу аромата.
- * При наведении флакон сменяется атмосферным снимком из постов бутика (если он есть, см. HOVER в photos.ts).
+ * При наведении флакон сменяется атмосферным снимком из постов бутика (загружен в админке или есть в коде, см. HOVER в photos.ts).
  * Сердце в нижнем углу арки — отложить в избранное (место считаем от ширины карточки: арка 4:5 → высота 125cqw).
  */
 
@@ -19,6 +20,9 @@ export const priceFrom = (a: AromaWithImages) =>
     : a.usd
       ? `от ${minUsd(a)} $`
       : `от ${sum(minSum(a))}`;
+
+/** арка карточки: полукруг во всю ширину; под флакон — отступы 24 px по бокам и снизу, 40 px сверху (классы bottle ниже) */
+const CARD_ARCH = (w: number, h: number) => ({ maxW: w - 48, maxH: h - 64, rx: w / 2, ry: w / 2, base: h - 24 - w / 2 });
 
 export const plural = (n: number) => {
   const d = n % 10;
@@ -35,7 +39,9 @@ export const aromaHref = (a: LiveAroma) =>
 export function AromaCard({ a: base }: { a: LiveAroma }) {
   // цены и наличие — с правками из админки
   const a = useLiveAroma(base);
-  const mood = a.extra ? null : hoverSrc(a.slug);
+  // второе фото из админки важнее снимка из кода
+  const mood = a.mood ?? (a.extra ? null : hoverSrc(a.slug));
+  const bottle = `absolute left-6 top-10 h-[calc(100%-4rem)] w-[calc(100%-3rem)] object-contain object-bottom drop-shadow-[0_14px_14px_rgba(40,25,10,.18)] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 ${mood ? "pointer-fine:group-hover:opacity-0" : ""}`;
   return (
     <div className="group @container relative text-center">
       <Link href={aromaHref(a)} className="block focus-visible:outline-none">
@@ -43,14 +49,12 @@ export function AromaCard({ a: base }: { a: LiveAroma }) {
           {/* Safari не берёт max-h-full от высоты, заданной пропорцией, — флакон вылезал за арку;
               поэтому картинка лежит в рамке с явными отступами, а арку режет clip-path (overflow-hidden с радиусом Safari теряет) */}
           <span className="absolute inset-0 [clip-path:inset(0_round_999px_999px_1rem_1rem)]">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={a.photo ?? photoSrc(a.slug)}
-              alt=""
-              loading="lazy"
-              decoding="async"
-              className={`absolute left-6 top-10 h-[calc(100%-4rem)] w-[calc(100%-3rem)] object-contain object-bottom drop-shadow-[0_14px_14px_rgba(40,25,10,.18)] transition-[transform,opacity] duration-700 ease-[cubic-bezier(0.22,1,0.36,1)] group-hover:-translate-y-1.5 ${mood ? "pointer-fine:group-hover:opacity-0" : ""}`}
-            />
+            {a.photo ? (
+              <BottleImg src={a.photo} className={bottle} arch={CARD_ARCH} />
+            ) : (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={photoSrc(a.slug)} alt="" loading="lazy" decoding="async" className={bottle} />
+            )}
             {mood && (
               // eslint-disable-next-line @next/next/no-img-element
               <img

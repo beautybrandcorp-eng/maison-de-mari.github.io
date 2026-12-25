@@ -2,7 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { aromas, GENDER_LABEL, type Gender } from "@/data/aromas";
+import { hoverSrc } from "@/data/photos";
 import { slugify, sum, type Api, type AromaRowEx } from "./data";
+import { useBottleCut } from "@/lib/bottle-photo";
+import { BottleImg } from "@/components/ui/bottle-img";
 import { compressImage } from "./image";
 import { StaffBadge, useMe } from "./staff";
 
@@ -22,6 +25,7 @@ export type EditTarget = {
     bottle?: string;
     description: string;
     image: string;
+    mood?: string;
     soldOut: boolean;
   };
   /** как в коде сайта — чтобы в базу шли только настоящие изменения */
@@ -66,6 +70,60 @@ function Field({ label, hint, error, children, id }: { label: string; hint?: str
   );
 }
 
+/** кнопка-рамка «Выбрать фото» */
+function PhotoPick({ label, error, onPick }: { label: string; error?: boolean; onPick: (p: { file: File; url: string }) => void }) {
+  return (
+    <label
+      className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm ${error ? "border-[var(--a-rose)]" : "border-[var(--a-line-strong)]"} hover:border-[var(--a-gold)]`}
+    >
+      <input
+        type="file"
+        accept="image/*"
+        className="sr-only"
+        aria-label={label}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f && f.type.startsWith("image/")) onPick({ file: f, url: URL.createObjectURL(f) });
+          e.target.value = "";
+        }}
+      />
+      <span className="font-medium">{label}</span>
+      <span className="text-xs text-[var(--a-muted)]">JPG, PNG или WebP</span>
+    </label>
+  );
+}
+
+/** половина шага «Фото»: заголовок, пояснение, выбор и миниатюра */
+function PhotoPart({ title, tag, note, children }: { title: string; tag?: string; note: string; children: React.ReactNode }) {
+  return (
+    <div role="group" aria-label={title} className="flex min-w-0 flex-col gap-3 rounded-2xl border border-[var(--a-line)] p-4">
+      <div className="sm:min-h-[6.5rem]">
+        <p className="text-sm font-medium">
+          {title}
+          {tag ? <span className="ml-2 text-xs font-normal text-[var(--a-muted)]">{tag}</span> : null}
+        </p>
+        <p className="mt-1 text-xs leading-relaxed text-[var(--a-muted)]">{note}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+/** миниатюра; arch — в форме арки карточки, снимок обрезан по ней (так его увидят на сайте) */
+function PhotoThumb({ src, arch, onRemove, removeLabel }: { src: string; arch?: boolean; onRemove?: () => void; removeLabel: string }) {
+  return (
+    <div className={`relative aspect-[4/5] w-32 overflow-hidden bg-[var(--a-raised)] ${arch ? "rounded-b-xl rounded-t-full" : "rounded-xl"}`}>
+      {/* eslint-disable-next-line @next/next/no-img-element -- локальное превью */}
+      <img src={src} alt="" className={`size-full ${arch ? "object-cover" : "object-contain"}`} />
+      {onRemove ? (
+        <button type="button" className="absolute bottom-1 right-1 grid size-8 place-items-center rounded-full bg-black/60 text-xs text-white" onClick={onRemove} aria-label={removeLabel}>
+          ✕
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
 export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRowEx[]; onSaved: () => void; edit?: EditTarget }) {
   const e0 = edit?.aroma;
   const me = useMe();
@@ -81,17 +139,25 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
   const [soldOut, setSoldOut] = useState(e0?.soldOut ?? false);
   const [desc, setDesc] = useState(e0?.description ?? "");
   const [photo, setPhoto] = useState<{ file?: File; url: string } | null>(e0?.image ? { url: e0.image } : null);
+  /** второе фото: показывается на карточке при наведении мышки */
+  const [mood, setMood] = useState<{ file?: File; url: string } | null>(e0?.mood ? { url: e0.mood } : null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
 
+  // как сайт обработает фото: это видно до публикации
+  const cut = useBottleCut(photo?.url);
+
   const slug = edit ? edit.slug : slugify(`${brand} ${name}`);
+  // у части ароматов сайта второе фото уже есть в коде — загруженное его заменит
+  const moodShown = mood?.url ?? (edit?.isCatalog ? hoverSrc(edit.slug) : null);
   const taken = !edit && (aromas.some((a) => a.slug === slug) || rows.some((r) => r.slug === slug));
   const photoLocked = !!edit?.isCatalog; // фото ароматов сайта стоят в 3D-витрине и на полках — меняются в коде
   // в архиве и удалённые навсегда здесь не показываем — они в разделе «Архив»
   const mine = rows.filter((r) => r.extra && !r.deleted_at && !r.gone);
 
   useEffect(() => () => void (photo?.file && URL.revokeObjectURL(photo.url)), [photo]);
+  useEffect(() => () => void (mood?.file && URL.revokeObjectURL(mood.url)), [mood]);
 
   const priced = variants.filter((v) => v.label.trim() && num(v.price));
   const shownPrice = useMemo(() => {
@@ -123,6 +189,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     setState("saving");
     try {
       const image = photoLocked ? null : photo?.file ? await api.upload(await compressImage(photo.file), "aromas") : (photo?.url ?? null);
+      // второе фото отправляем, только если его поменяли: без колонки mood в базе остальное сохраняется как раньше
+      const moodRow = mood?.file ? { mood: await api.upload(await compressImage(mood.file, 1000), "aromas") } : !mood && e0?.mood ? { mood: null } : {};
       const o = edit?.original;
       const differs = (v: string, base?: string) => (o && v.trim() === base ? null : v.trim());
       const row = {
@@ -134,6 +202,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
         // у аромата из кода сохраняем, только если поменяли
         gender: o && gender === o.gender ? null : gender,
         image,
+        ...moodRow,
         variants: mode === "sum" ? priced.map((v) => ({ label: v.label.trim(), price: num(v.price) })) : null,
         bottle: bottle.trim() || null,
         sold_out: soldOut,
@@ -157,10 +226,14 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
         setSoldOut(false);
         setDesc("");
         setPhoto(null);
+        setMood(null);
       }
       onSaved();
     } catch (e) {
       setState("error");
+      // в базе ещё нет колонки для второго фото
+      if (e instanceof Error && /PGRST204|42703/.test(e.message) && e.message.includes("mood"))
+        return setMessage("Второе фото пока нельзя сохранить: базу нужно обновить (файл supabase/mdm.sql). Уберите второе фото и сохраните аромат без него.");
       setMessage(`Не удалось сохранить (${e instanceof Error ? e.message : "ошибка"}). Проверьте интернет и что выполнен файл supabase/mdm.sql, затем попробуйте ещё раз.`);
     }
   }
@@ -182,7 +255,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     setState("saving");
     try {
       // правки убираем, а «скрыт» и наличие в архиве не трогаем: скрытый аромат после сброса остаётся скрытым
-      await api.saveAroma({ slug: edit.slug, extra: false, brand: null, name: null, gender: null, description: null, image: null, variants: null, bottle: null, sold_out: false });
+      await api.saveAroma({ slug: edit.slug, extra: false, brand: null, name: null, gender: null, description: null, image: null, variants: null, bottle: null, sold_out: false, ...(e0?.mood ? { mood: null } : {}) });
       onSaved();
       edit.onDone();
     } catch {
@@ -349,45 +422,33 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
             title="Фото"
             hint={
               photoLocked
-                ? "Фото ароматов сайта стоят в 3D-витрине и на полках — их меняют в коде сайта. Здесь можно поменять всё остальное."
-                : "Одно фото флакона: вертикальное или квадрат, от 1000 px, светлый фон, без надписей и цен поверх. Фото сжимается автоматически."
+                ? "Главное фото ароматов сайта стоит в 3D-витрине и на полках — его меняют в коде сайта. Второе фото можно загрузить здесь."
+                : "Вертикальные или квадратные, от 1000 px, без надписей и цен поверх. Белый фон у главного фото сайт уберёт сам — результат видно в превью карточки."
             }
           >
-            {photoLocked ? null : (
-              <label
-                className={`flex cursor-pointer flex-col items-center justify-center gap-2 rounded-2xl border border-dashed p-6 text-center text-sm ${errors.photo ? "border-[var(--a-rose)]" : "border-[var(--a-line-strong)]"} hover:border-[var(--a-gold)]`}
-              >
-                <input
-                  type="file"
-                  accept="image/*"
-                  className="sr-only"
-                  onChange={(e) => {
-                    const f = e.target.files?.[0];
-                    if (f && f.type.startsWith("image/")) setPhoto({ file: f, url: URL.createObjectURL(f) });
-                    e.target.value = "";
-                  }}
-                />
-                <span className="font-medium">{photo ? "Заменить фото" : "Выбрать фото"}</span>
-                <span className="text-xs text-[var(--a-muted)]">JPG, PNG или WebP</span>
-              </label>
-            )}
-            {errors.photo ? (
-              <p className="text-xs text-[var(--a-rose)]" role="alert">
-                {errors.photo}
-              </p>
-            ) : null}
-            {photo ? (
-              <div className="relative aspect-[4/5] w-32 overflow-hidden rounded-xl bg-[var(--a-raised)]">
-                {/* eslint-disable-next-line @next/next/no-img-element -- локальное превью */}
-                <img src={photo.url} alt="" className="size-full object-contain" />
-                <span className="absolute left-1.5 top-1.5 rounded-full bg-[var(--a-gold)] px-2 py-0.5 text-[0.65rem] font-bold text-[var(--a-on-gold)]">Главное</span>
-                {photoLocked ? null : (
-                  <button type="button" className="absolute bottom-1 right-1 rounded-full bg-black/60 px-2 text-xs text-white" onClick={() => setPhoto(null)} aria-label="Убрать фото">
-                    ✕
-                  </button>
-                )}
-              </div>
-            ) : null}
+            <div className="grid gap-6 sm:grid-cols-2 sm:gap-5">
+              {/* главное фото — флакон */}
+              <PhotoPart title="Главное фото" note="Флакон на белом или вырезанном фоне. Стоит на полке, в карточке и на странице аромата.">
+                {photoLocked ? null : <PhotoPick label={photo ? "Заменить главное фото" : "Выбрать главное фото"} error={!!errors.photo} onPick={setPhoto} />}
+                {errors.photo ? (
+                  <p className="text-xs text-[var(--a-rose)]" role="alert">
+                    {errors.photo}
+                  </p>
+                ) : null}
+                {cut && !cut.cut && !photoLocked ? (
+                  <p className="text-xs text-[var(--a-rose)]" role="status">
+                    Фон на этом фото не убрать автоматически: он не белый. Аромат можно опубликовать, но флакон будет с фоном и без отражения. Лучше взять фото на
+                    чисто белом фоне или с вырезанным фоном (PNG).
+                  </p>
+                ) : null}
+                {photo ? <PhotoThumb src={photo.url} onRemove={photoLocked ? undefined : () => setPhoto(null)} removeLabel="Убрать главное фото" /> : null}
+              </PhotoPart>
+              {/* второе фото — карточка показывает его при наведении мышки */}
+              <PhotoPart title="Второе фото" tag="необязательно" note="Появляется, когда на карточку наводят мышку. Снимок с настроением: интерьер, ноты, коллаж. На телефоне его не видно.">
+                <PhotoPick label={moodShown ? "Заменить второе фото" : "Выбрать второе фото"} onPick={setMood} />
+                {moodShown ? <PhotoThumb src={moodShown} arch onRemove={mood ? () => setMood(null) : undefined} removeLabel="Убрать второе фото" /> : null}
+              </PhotoPart>
+            </div>
           </Step>
 
           <Step
@@ -420,15 +481,18 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
 
         {/* превью карточки — как на сайте */}
         <aside className="xl:sticky xl:top-6">
-          <p className="mb-2 text-sm text-[var(--a-muted)]">Так карточка будет выглядеть на сайте</p>
+          <p className="mb-2 text-sm text-[var(--a-muted)]">Так карточка будет выглядеть на сайте{moodShown ? ". Наведите мышку, чтобы увидеть второе фото" : ""}</p>
           <div className="rounded-2xl bg-[#f7f4ef] p-4 text-[#1f1914]">
-            <div className="relative grid aspect-[4/5] place-items-center overflow-hidden rounded-xl bg-white">
+            <div className="group relative grid aspect-[4/5] place-items-center overflow-hidden rounded-xl bg-white">
               {photo ? (
-                // eslint-disable-next-line @next/next/no-img-element -- превью
-                <img src={photo.url} alt="" className="size-full object-contain p-3" />
+                <BottleImg key={photo.url} src={photo.url} className="absolute inset-0 size-full object-contain p-3" />
               ) : (
                 <span className="text-sm text-[#6e6357]">Фото флакона</span>
               )}
+              {moodShown ? (
+                // eslint-disable-next-line @next/next/no-img-element -- превью второго фото
+                <img src={moodShown} alt="" className="absolute inset-0 size-full object-cover opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
+              ) : null}
               {soldOut ? <span className="absolute left-2.5 top-2.5 rounded-full bg-[#f7f4ef] px-2 py-0.5 text-xs font-semibold text-[#6e6357]">Нет в наличии</span> : null}
             </div>
             <p className="mt-3 text-[0.7rem] font-medium uppercase tracking-[0.2em] text-[#8a672f]">{brand || "Бренд"}</p>
