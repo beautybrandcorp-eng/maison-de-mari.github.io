@@ -110,15 +110,23 @@ function PhotoPart({ title, tag, note, children }: { title: string; tag?: string
 }
 
 /** миниатюра; arch — в форме арки карточки, снимок обрезан по ней (так его увидят на сайте) */
-function PhotoThumb({ src, arch, onRemove, removeLabel }: { src: string; arch?: boolean; onRemove?: () => void; removeLabel: string }) {
+function PhotoThumb({ src, arch, unsaved, onRemove, removeLabel }: { src: string; arch?: boolean; unsaved?: boolean; onRemove?: () => void; removeLabel: string }) {
   return (
-    <div className={`relative aspect-[4/5] w-32 overflow-hidden bg-[var(--a-raised)] ${arch ? "rounded-b-xl rounded-t-full" : "rounded-xl"}`}>
-      {/* eslint-disable-next-line @next/next/no-img-element -- локальное превью */}
-      <img src={src} alt="" className={`size-full ${arch ? "object-cover" : "object-contain"}`} />
-      {onRemove ? (
-        <button type="button" className="absolute bottom-1 right-1 grid size-8 place-items-center rounded-full bg-black/60 text-xs text-white" onClick={onRemove} aria-label={removeLabel}>
-          ✕
-        </button>
+    <div className="flex flex-wrap items-center gap-3">
+      <div className={`relative aspect-[4/5] w-32 overflow-hidden bg-[var(--a-raised)] ${arch ? "rounded-b-xl rounded-t-full" : "rounded-xl"}`}>
+        {/* eslint-disable-next-line @next/next/no-img-element -- локальное превью */}
+        <img src={src} alt="" className={`size-full ${arch ? "object-cover" : "object-contain"}`} />
+        {onRemove ? (
+          <button type="button" className="absolute bottom-1 right-1 grid size-8 place-items-center rounded-full bg-black/60 text-xs text-white" onClick={onRemove} aria-label={removeLabel}>
+            ✕
+          </button>
+        ) : null}
+      </div>
+      {unsaved ? (
+        <span className="inline-flex items-center gap-2 rounded-full border border-[var(--a-gold)] px-3 py-1.5 text-xs font-medium text-[var(--a-gold)]">
+          <span aria-hidden className="size-1.5 rounded-full bg-[var(--a-gold)]" />
+          Ещё не сохранено
+        </span>
       ) : null}
     </div>
   );
@@ -141,6 +149,8 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
   const [photo, setPhoto] = useState<{ file?: File; url: string } | null>(e0?.image ? { url: e0.image } : null);
   /** второе фото: показывается на карточке при наведении мышки */
   const [mood, setMood] = useState<{ file?: File; url: string } | null>(e0?.mood ? { url: e0.mood } : null);
+  /** второе фото, которое сейчас в базе */
+  const [savedMood, setSavedMood] = useState(e0?.mood ?? null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [state, setState] = useState<"idle" | "saving" | "saved" | "error">("idle");
   const [message, setMessage] = useState("");
@@ -151,6 +161,9 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
   const slug = edit ? edit.slug : slugify(`${brand} ${name}`);
   // у части ароматов сайта второе фото уже есть в коде — загруженное его заменит
   const moodShown = mood?.url ?? (edit?.isCatalog ? hoverSrc(edit.slug) : null);
+  // фото выбрано или убрано, но ещё не сохранено — превью его уже показывает, поэтому говорим об этом прямо
+  const unsaved = !!photo?.file || !!mood?.file || (!mood && !!savedMood);
+  const saveLabel = edit ? "Сохранить изменения" : "Опубликовать аромат";
   const taken = !edit && (aromas.some((a) => a.slug === slug) || rows.some((r) => r.slug === slug));
   const photoLocked = !!edit?.isCatalog; // фото ароматов сайта стоят в 3D-витрине и на полках — меняются в коде
   // в архиве и удалённые навсегда здесь не показываем — они в разделе «Архив»
@@ -190,7 +203,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     try {
       const image = photoLocked ? null : photo?.file ? await api.upload(await compressImage(photo.file), "aromas") : (photo?.url ?? null);
       // второе фото отправляем, только если его поменяли: без колонки mood в базе остальное сохраняется как раньше
-      const moodRow = mood?.file ? { mood: await api.upload(await compressImage(mood.file, 1000), "aromas") } : !mood && e0?.mood ? { mood: null } : {};
+      const moodRow: { mood?: string | null } = mood?.file ? { mood: await api.upload(await compressImage(mood.file, 1000), "aromas") } : !mood && savedMood ? { mood: null } : {};
       const o = edit?.original;
       const differs = (v: string, base?: string) => (o && v.trim() === base ? null : v.trim());
       const row = {
@@ -227,6 +240,13 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
         setDesc("");
         setPhoto(null);
         setMood(null);
+      } else {
+        // форма остаётся открытой: фото теперь из базы, повторное сохранение не загрузит их ещё раз
+        if (photo?.file && image) setPhoto({ url: image });
+        if ("mood" in moodRow) {
+          setSavedMood(moodRow.mood ?? null);
+          setMood(moodRow.mood ? { url: moodRow.mood } : null);
+        }
       }
       onSaved();
     } catch (e) {
@@ -255,7 +275,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
     setState("saving");
     try {
       // правки убираем, а «скрыт» и наличие в архиве не трогаем: скрытый аромат после сброса остаётся скрытым
-      await api.saveAroma({ slug: edit.slug, extra: false, brand: null, name: null, gender: null, description: null, image: null, variants: null, bottle: null, sold_out: false, ...(e0?.mood ? { mood: null } : {}) });
+      await api.saveAroma({ slug: edit.slug, extra: false, brand: null, name: null, gender: null, description: null, image: null, variants: null, bottle: null, sold_out: false, ...(savedMood ? { mood: null } : {}) });
       onSaved();
       edit.onDone();
     } catch {
@@ -441,12 +461,12 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
                     чисто белом фоне или с вырезанным фоном (PNG).
                   </p>
                 ) : null}
-                {photo ? <PhotoThumb src={photo.url} onRemove={photoLocked ? undefined : () => setPhoto(null)} removeLabel="Убрать главное фото" /> : null}
+                {photo ? <PhotoThumb src={photo.url} unsaved={!!photo.file} onRemove={photoLocked ? undefined : () => setPhoto(null)} removeLabel="Убрать главное фото" /> : null}
               </PhotoPart>
               {/* второе фото — карточка показывает его при наведении мышки */}
               <PhotoPart title="Второе фото" tag="необязательно" note="Появляется, когда на карточку наводят мышку. Снимок с настроением: интерьер, ноты, коллаж. На телефоне его не видно.">
                 <PhotoPick label={moodShown ? "Заменить второе фото" : "Выбрать второе фото"} onPick={setMood} />
-                {moodShown ? <PhotoThumb src={moodShown} arch onRemove={mood ? () => setMood(null) : undefined} removeLabel="Убрать второе фото" /> : null}
+                {moodShown ? <PhotoThumb src={moodShown} arch unsaved={!!mood?.file} onRemove={mood ? () => setMood(null) : undefined} removeLabel="Убрать второе фото" /> : null}
               </PhotoPart>
             </div>
           </Step>
@@ -456,14 +476,20 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
             title={edit ? "Проверка и сохранение" : "Проверка и публикация"}
             hint={edit ? "Проверьте превью справа и сохраните — изменения сразу появятся на сайте." : "Проверьте превью справа: бренд, название, цену и фото. После публикации аромат можно скрыть или удалить в списке ниже."}
           >
-            {message ? (
+            {unsaved && state !== "saving" ? (
+              <p className="rounded-xl border border-[var(--a-gold)] px-4 py-3 text-sm text-[var(--a-gold)]" role="status">
+                {photo?.file || mood?.file ? "Фото выбрано, но ещё не сохранено" : "Второе фото убрано, но это ещё не сохранено"}. Нажмите «{saveLabel}».
+              </p>
+            ) : null}
+            {/* «сохранено» от прошлого раза прячем, если с тех пор выбрали новое фото */}
+            {message && !(state === "saved" && unsaved) ? (
               <p className={`rounded-xl px-4 py-3 text-sm ${state === "saved" ? "bg-[rgba(143,193,154,0.12)] text-[var(--a-green)]" : "bg-[rgba(210,122,143,0.1)] text-[var(--a-rose)]"}`} role="status">
                 {message}
               </p>
             ) : null}
             <div className="flex flex-wrap gap-2">
               <button type="submit" className="a-btn a-btn-gold" disabled={state === "saving"}>
-                {state === "saving" ? (edit ? "Сохраняем…" : "Публикуем…") : edit ? "Сохранить изменения" : "Опубликовать аромат"}
+                {state === "saving" ? (edit ? "Сохраняем…" : "Публикуем…") : saveLabel}
               </button>
               {edit ? (
                 <button type="button" className="a-btn a-btn-line" onClick={edit.onDone}>
