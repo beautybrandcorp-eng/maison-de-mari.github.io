@@ -15,11 +15,11 @@ export const ORDER_TG = tgLink(MANAGERS[0]);
 export const MANAGERS_TEXT = MANAGERS.map((m) => `@${m}`).join(" или ");
 
 /** телефон бутика — кнопка «Позвонить» в блоке «Магазины в Ташкенте» */
-export const PHONE = "+998 90 049 88 80";
-export const PHONE_TEL = "tel:+998900498880";
+export const PHONE = "+998 90 000 41 17";
+export const PHONE_TEL = "tel:+998900004117";
 /** Telegram-канал бутика и WhatsApp по тому же номеру */
 export const CHANNEL_TG = "https://t.me/Maisondemari";
-export const WHATSAPP = "https://wa.me/998900498880";
+export const WHATSAPP = "https://wa.me/998900004117";
 
 /** магазины в Ташкенте (те же, что у BeautyBrand): метка на золотой монете и адрес */
 export const STORES = [
