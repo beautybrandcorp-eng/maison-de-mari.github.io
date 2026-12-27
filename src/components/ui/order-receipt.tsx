@@ -10,7 +10,7 @@ export const RECEIPT_T = {
   order: "Чек",
   total: "Итого",
   thanks: "СПАСИБО ЗА ПОКУПКУ",
-  scan: "Сканируйте для обмена или возврата",
+  scan: "Сканируйте для обмена",
   print: "ПЕЧАТЬ",
   printAria: "Напечатать чек ещё раз",
   hintIdle: "Нажмите «Печать»",
@@ -24,7 +24,7 @@ export const RECEIPT_T = {
   address: "Ташкент · t.me/Maisondemari",
 } as const;
 
-/** После заказа: принтер сам печатает чек с QR-кодом для обмена и возврата */
+/** После заказа: принтер сам печатает чек с QR-кодом для обмена */
 export function OrderReceipt({ receipt, onClose }: { receipt: ReceiptData; onClose: () => void }) {
   const t = RECEIPT_T;
   const url = receiptUrl(receipt);

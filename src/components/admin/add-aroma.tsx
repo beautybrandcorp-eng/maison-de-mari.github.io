@@ -414,7 +414,7 @@ export function AddAroma({ api, rows, onSaved, edit }: { api: Api; rows: AromaRo
             ) : e0?.usd?.length ? (
               <p className="text-sm text-[var(--a-muted)]">Цены флакона в долларах ({e0.usd.map((u) => `${u.label} — ${u.usd} $`).join(", ")}) меняются в коде сайта.</p>
             ) : null}
-            <Field id="ap-bottle" label="Полный флакон под заказ (необязательно)" hint="Покажется строкой под ценой: «100 ml — 550 $».">
+            <Field id="ap-bottle" label="Полный флакон (необязательно)" hint="Покажется строкой под ценой: «100 ml — 550 $».">
               <input id="ap-bottle" className="a-input" value={bottle} onChange={(e) => setBottle(e.target.value)} placeholder="100 ml — 550 $" />
             </Field>
             <label className="inline-flex cursor-pointer items-center gap-2.5 text-sm">

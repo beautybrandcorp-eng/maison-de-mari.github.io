@@ -7,10 +7,10 @@ import { sum } from "@/lib/cart";
 import { decodeReceipt, encodeReceipt, loadReceipts, receiptDate, receiptItems, receiptTotal, receiptUrl, type ReceiptData } from "@/lib/receipt";
 
 const TG_USER = "Maisondemari";
-const msg = (kind: "exchange" | "refund", code: string, list: string) =>
-  `Здравствуйте! Хочу ${kind === "exchange" ? "обменять" : "вернуть"} заказ по чеку ${code}:\n${list}`;
+const msg = (code: string, list: string) =>
+  `Здравствуйте! Хочу обменять заказ по чеку ${code}:\n${list}`;
 
-/** Страница чека: что куплено, QR-код, кнопки «Обменять» и «Вернуть» (сообщение в Telegram бутика), «Мои чеки» */
+/** Страница чека: что куплено, QR-код, кнопка «Обменять» (сообщение в Telegram бутика), «Мои чеки» */
 export function ReceiptView() {
   const [state, setState] = useState<{ r: ReceiptData | null; bad: boolean; list: ReceiptData[] } | null>(null);
 
@@ -59,7 +59,7 @@ export function ReceiptView() {
 
   const items = receiptItems(r);
   const lines = items.map((x, k) => `${k + 1}. ${x.name} (${x.variant}) × ${x.qty}`).join("\n");
-  const ask = (kind: "exchange" | "refund") => `https://t.me/${TG_USER}?text=${encodeURIComponent(msg(kind, r.c, lines))}`;
+  const ask = `https://t.me/${TG_USER}?text=${encodeURIComponent(msg(r.c, lines))}`;
 
   return (
     <div className="mx-auto grid max-w-3xl items-start gap-10 md:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
@@ -68,14 +68,11 @@ export function ReceiptView() {
         <p className="text-[11px] font-medium uppercase tracking-[0.36em] text-gold">Чек</p>
         <h1 className="mt-3 font-mono text-[clamp(1.4rem,3vw,1.9rem)]">{r.c}</h1>
         <p className="mt-4 leading-relaxed text-soft">
-          Сохраните чек: по нему менеджер найдёт заказ. Условия обмена и возврата менеджер уточнит в Telegram.
+          Сохраните чек: по нему менеджер найдёт заказ. Возврата нет, условия обмена менеджер уточнит в Telegram.
         </p>
         <div className="mt-7 flex flex-wrap gap-3">
-          <a href={ask("exchange")} target="_blank" rel="noopener" className={`${btn} bg-ink text-night`}>
+          <a href={ask} target="_blank" rel="noopener" className={`${btn} bg-ink text-night`}>
             Обменять
-          </a>
-          <a href={ask("refund")} target="_blank" rel="noopener" className={`${btn} text-ink ring-1 ring-ink/15 hover:ring-gold/60`}>
-            Вернуть
           </a>
         </div>
         {list.filter((x) => x.c !== r.c).length ? (
@@ -130,7 +127,7 @@ export function ReceiptPaper({ r, className = "" }: { r: ReceiptData; className?
       <hr className="my-3 border-dashed border-[#2a2a2a]/40" />
       <div className="flex flex-col items-center gap-2">
         <QRCodeSVG value={receiptUrl(r)} level="M" marginSize={0} bgColor="transparent" fgColor="#262624" size={132} />
-        <p className="text-center text-[0.68rem]">Сканируйте для обмена или возврата</p>
+        <p className="text-center text-[0.68rem]">Сканируйте для обмена</p>
         <p className="tracking-[0.25em]">{r.c}</p>
       </div>
     </div>

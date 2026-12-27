@@ -8,7 +8,7 @@ export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "Maison De Mari — парфюмерный бутик в Ташкенте",
     short_name: "De Mari",
-    description: "Распив 5 и 10 мл и полные флаконы под заказ.",
+    description: "Распив 5 и 10 мл и полные флаконы в наличии.",
     start_url: "/",
     display: "standalone",
     background_color: "#f7f4ef",

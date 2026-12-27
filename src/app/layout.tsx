@@ -11,7 +11,7 @@ import { CartDrawer } from "@/components/ui/cart-drawer";
 import { OrderReceiptHost } from "@/components/ui/order-receipt";
 import { JsonLd } from "@/components/ui/json-ld";
 import { CHANNEL_TG, PHONE, STORES } from "@/lib/contacts";
-import { OG_IMAGE, SITE } from "@/lib/site";
+import { OG_IMAGE, SITE, RETURNS } from "@/lib/site";
 
 const jost = Jost({ subsets: ["latin", "cyrillic"], variable: "--font-jost", display: "swap" });
 // заголовки — классический Times (как PS Times на immersive-g.com): системный Times New Roman, а где его нет (Android) — Tinos
@@ -28,7 +28,7 @@ export const metadata: Metadata = {
   // заголовок и описание в поиске Google и Яндекса: словами, которыми ищут
   title: "Maison De Mari — парфюмерный бутик в Ташкенте: духи и распив",
   description:
-    "Парфюмерный бутик Maison De Mari в Ташкенте: распив духов 5 и 10 мл и полные флаконы под заказ — Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Доставка по Ташкенту.",
+    "Парфюмерный бутик Maison De Mari в Ташкенте: распив духов 5 и 10 мл и полные флаконы в наличии — Louis Vuitton, Creed, Tom Ford, Maison Francis Kurkdjian, Orto Parisi и другие. Доставка по Ташкенту.",
   openGraph: {
     title: "Maison De Mari — парфюмерный бутик в Ташкенте",
     description: "Распив 5 и 10 мл и полные флаконы. Любовь нельзя увидеть — её можно только почувствовать. Как аромат.",
@@ -68,12 +68,13 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                 "@id": `${SITE}/#org`,
                 name: "Maison De Mari",
                 alternateName: "Мезон де Мари",
-                description: "Парфюмерный бутик в Ташкенте: распив 5 и 10 мл и полные флаконы под заказ.",
+                description: "Парфюмерный бутик в Ташкенте: распив 5 и 10 мл и полные флаконы в наличии.",
                 url: `${SITE}/`,
                 logo: `${SITE}/icon-512.png`,
                 image: `${SITE}${OG_IMAGE.url}`,
                 telephone: PHONE,
                 sameAs: [CHANNEL_TG],
+                hasMerchantReturnPolicy: RETURNS,
               },
               ...STORES.map((s, i) => ({
                 "@type": "Store",
@@ -113,7 +114,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <Snow />
         {/* корзина — панель справа, открывается из меню и из окна аромата */}
         <CartDrawer />
-        {/* после заказа — принтер печатает чек с QR для обмена и возврата */}
+        {/* после заказа — принтер печатает чек с QR для обмена */}
         <OrderReceiptHost />
         <HeadingSmear />
       </body>

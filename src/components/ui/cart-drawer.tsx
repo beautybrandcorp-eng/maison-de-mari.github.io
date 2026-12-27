@@ -342,7 +342,7 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
     window.open(tgLink(to, text), "_blank", "noopener");
     window.sessionStorage.setItem("mdm-last-order", text);
     window.sessionStorage.setItem("mdm-last-manager", to);
-    // чек с QR-кодом для обмена и возврата: принтер печатает его сразу, копия — в «Моих чеках»
+    // чек с QR-кодом для обмена: принтер печатает его сразу, копия — в «Моих чеках»
     const receipt: ReceiptData = {
       c: code,
       d: new Date().toISOString(),

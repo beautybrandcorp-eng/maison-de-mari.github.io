@@ -62,7 +62,7 @@ export default function Home() {
         <SectionHead id="about-title" eyebrow="О нас" title="Парфюмерный бутик в Ташкенте" />
         <div className="mx-auto mt-8 max-w-[44rem] space-y-3 rounded-3xl bg-card/80 px-6 py-6 text-center text-[16px] leading-relaxed text-ink/85 ring-1 ring-gold/25 sm:px-10 sm:text-[17px]">
           <p>
-            Maison De Mari — магазин парфюмерии в Ташкенте. Женские и мужские духи известных домов моды и нишевых брендов: полным флаконом под заказ или на распив, 5 и 10 мл, чтобы сначала познакомиться с ароматом.
+            Maison De Mari — магазин парфюмерии в Ташкенте. Женские и мужские духи известных домов моды и нишевых брендов: полным флаконом или на распив, 5 и 10 мл, чтобы сначала познакомиться с ароматом.
           </p>
           <p>
             Приходите в магазины — {STORES.map((s) => s.address).join(" и ")} — или закажите на сайте: доставляем по Ташкенту.

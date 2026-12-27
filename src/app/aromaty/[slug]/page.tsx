@@ -5,6 +5,7 @@ import { PerfumeShelf } from "@/components/ui/perfume-shelf";
 import { aromas, getAroma } from "@/data/aromas";
 import { brandSlug } from "@/data/catalog";
 import { JsonLd } from "@/components/ui/json-ld";
+import { ProductLd } from "@/components/ui/product-ld";
 import { SITE } from "@/lib/site";
 
 /** 225000 → «225 000 сум», как на витрине (форматтер корзины — клиентский, здесь сервер) */
@@ -26,7 +27,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
   const offer = from
     ? `распив ${(a.variants ?? [{ label: "10 ml" }]).map((v) => v.label.replace(" ml", "")).join(" и ")} мл от ${sum(from)}`
     : a.usd
-      ? `полный флакон под заказ`
+      ? `полный флакон в наличии`
       : `цена по запросу`;
   const description = `${a.brand} ${a.name} в Ташкенте: ${offer}, доставка по городу. ${a.description.ru}`;
   const image = PHOTO.has(slug) ? `/photos/${slug}.webp` : `/models/${slug}-front.webp`;
@@ -44,25 +45,9 @@ export default async function AromaPage({ params }: { params: Promise<{ slug: st
   const a = getAroma(slug);
   if (!a) notFound();
   const url = `${SITE}/aromaty/${slug}/`;
-  // цены как на витрине: распив в сумах, флакон под заказ в долларах; «по запросу» — без цены
-  const offers = [
-    ...(a.usd ? [] : a.ask ? [] : (a.variants ?? (a.price ? [{ label: "10 ml", price: a.price }] : [])).map((v) => ({ name: `Распив ${v.label}`, price: v.price, priceCurrency: "UZS" }))),
-    ...(a.usd ?? []).map((u) => ({ name: `Флакон ${u.label}`, price: u.usd, priceCurrency: "USD" })),
-  ].map((o) => ({ "@type": "Offer", ...o, url, seller: { "@type": "Organization", name: "Maison De Mari" } }));
   return (
     <main id="main" tabIndex={-1} className="pt-10 outline-none sm:pt-14">
-      <JsonLd
-        data={{
-          "@context": "https://schema.org",
-          "@type": "Product",
-          name: `${a.brand} ${a.name}`,
-          brand: { "@type": "Brand", name: a.brand },
-          description: a.description.ru,
-          image: `${SITE}${PHOTO.has(slug) ? `/photos/${slug}.webp` : `/models/${slug}-front.webp`}`,
-          url,
-          ...(offers.length ? { offers } : {}),
-        }}
-      />
+      <ProductLd a={a} />
       <JsonLd
         data={{
           "@context": "https://schema.org",

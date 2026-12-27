@@ -21,7 +21,7 @@ const find = async (p: Props["params"]) => {
 const ways = (b: BrandPage) => {
   const { has } = TOPICS.find((t) => t.slug === "raspiv")!;
   const some = b.items.some(has);
-  return some && b.items.some((a) => !has(a) || a.bottle) ? "распив и флаконы" : some ? "распив 5 и 10 мл" : b.items.some((a) => a.usd || a.bottle || a.ask) ? "флаконы под заказ" : "полные флаконы";
+  return some && b.items.some((a) => !has(a) || a.bottle) ? "распив и флаконы" : some ? "распив 5 и 10 мл" : "полные флаконы";
 };
 const names = (b: BrandPage) => b.items.map((a) => a.name).join(", ");
 
@@ -51,10 +51,8 @@ export default async function Brand({ params }: Props) {
       h1={`Духи ${b.name} в Ташкенте`}
       text={[
         `В бутике Maison De Mari — ${n} ${plural(n)} ${b.name}: ${names(b)}.`,
-        ways(b) === "флаконы под заказ"
-          ? "Наличие, цену и срок привоза флакона менеджер подтвердит в Telegram. Доставка — по Ташкенту."
-          : ways(b) === "полные флаконы"
-          ? "Наличие менеджер подтвердит в Telegram. Забрать можно в магазине или заказать доставку по Ташкенту."
+        ways(b) === "полные флаконы"
+          ? "Полные флаконы в наличии, заказ менеджер подтвердит в Telegram. Забрать можно в магазине или заказать доставку по Ташкенту."
           : "Начать можно с распива: 5 или 10 мл хватит, чтобы поносить аромат несколько дней. Заказ — на сайте или в магазине, доставка — по Ташкенту.",
       ]}
       items={b.items}
