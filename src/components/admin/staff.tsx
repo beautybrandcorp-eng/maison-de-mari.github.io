@@ -7,10 +7,19 @@ import { createContext, useContext } from "react";
  * Имя попадает в базу само (триггеры в supabase/mdm.sql) — подделать его из браузера нельзя.
  * Чтобы добавить сотрудницу: строка здесь + аккаунт в Supabase + запись в таблице admins (см. supabase/mdm.sql).
  */
-export type Staff = { name: string; login: string; role: string; color: string };
+export type Staff = {
+  name: string;
+  login: string;
+  role: string;
+  color: string;
+  /** портрет в public/staff: ИМЯ.webp — без фона, ИМЯ-face.webp — квадрат для кружка */
+  photo?: string;
+};
+
+export const staffPhoto = (s: Staff, face = false) => (s.photo ? `/staff/${s.photo}${face ? "-face" : ""}.webp` : undefined);
 
 export const STAFF: Staff[] = [
-  { name: "Королева", login: "koroleva@maisondemari.uz", role: "Администратор", color: "#c9a468" },
+  { name: "Королева", login: "koroleva@maisondemari.uz", role: "Администратор", color: "#c9a468", photo: "koroleva" },
   { name: "Мари", login: "mari@maisondemari.uz", role: "Менеджер", color: "#c9828f" },
   { name: "Арина", login: "arina@maisondemari.uz", role: "Менеджер", color: "#8fb8c9" },
 ];
@@ -43,6 +52,12 @@ export const useMe = () => useContext(MeContext);
 
 export function Avatar({ name, size = 20 }: { name: string; size?: number }) {
   const s = staffByName(name);
+  // в мелких значках лицо не разглядеть, там остаётся буква
+  if (s?.photo && size >= 28)
+    return (
+      // eslint-disable-next-line @next/next/no-img-element -- маленький готовый файл
+      <img src={staffPhoto(s, true)} alt="" width={size} height={size} className="a-face shrink-0 rounded-full object-cover" style={{ width: size, height: size }} />
+    );
   return (
     <span
       aria-hidden

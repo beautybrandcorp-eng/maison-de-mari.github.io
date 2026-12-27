@@ -31,7 +31,7 @@ import {
 import { NewsAdmin } from "./news-admin";
 import { cleanupStories, StoriesAdmin } from "./stories-admin";
 import { Receipts } from "./receipts";
-import { Avatar, MeContext, STAFF, StaffBadge, checkOfflinePassword, staffByLogin, staffByName, useMe, type Staff } from "./staff";
+import { Avatar, MeContext, STAFF, StaffBadge, checkOfflinePassword, staffByLogin, staffByName, staffPhoto, useMe, type Staff } from "./staff";
 
 /**
  * Админка Maison De Mari (/admin): «Кто сегодня работает?» → свой логин и пароль,
@@ -92,6 +92,7 @@ function Root({ children }: { children: React.ReactNode }) {
 /* ——————————————————— вход ——————————————————— */
 
 function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; demo: (name: string) => void }) {
+  const owner = OWNER; // стоит отдельной карточкой над сотрудницами
   const [who, setWho] = useState<Staff | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -161,8 +162,30 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
               Кто сегодня работает?
             </h1>
             <p className="mt-1 text-center text-sm text-[var(--a-muted)]">Выберите себя — все ваши действия будут подписаны вашим именем.</p>
-            <ul className="mt-6 grid gap-2.5">
-              {STAFF.map((s) => (
+            {owner ? (
+              <>
+                <button type="button" onClick={() => pick(owner)} className={`a-queen group ${owner.photo ? "mt-14" : "mt-6"}`}>
+                  {owner.photo ? (
+                    <span className="a-queen-photo" aria-hidden>
+                      {/* eslint-disable-next-line @next/next/no-img-element -- портрет без фона, размер задаёт CSS */}
+                      <img src={staffPhoto(owner)} alt="" />
+                    </span>
+                  ) : null}
+                  <span className="a-queen-text">
+                    <span className="min-w-0 flex-1">
+                      <span className="font-display block text-[clamp(1.25rem,6.4vw,1.6rem)] font-medium leading-tight sm:text-[1.9rem]">{owner.name}</span>
+                      <span className="mt-0.5 block text-sm text-[#ecd6a8]">{owner.role}</span>
+                    </span>
+                    <span aria-hidden className="text-[#ecd6a8] transition-transform group-hover:translate-x-1 max-[429px]:hidden">
+                      →
+                    </span>
+                  </span>
+                </button>
+                <p className="mt-6 text-sm text-[var(--a-muted)]">Сотрудницы</p>
+              </>
+            ) : null}
+            <ul className={`grid gap-2.5 ${owner ? "mt-2.5" : "mt-6"}`}>
+              {STAFF.filter((s) => s !== owner).map((s) => (
                 <li key={s.name}>
                   <button
                     type="button"
@@ -185,7 +208,7 @@ function Login({ onDone, demo }: { onDone: (s: Session, name: string) => void; d
         ) : (
           <section className="a-panel mt-8 p-6" aria-labelledby="hello-title">
             <div className="flex items-center gap-3">
-              <Avatar name={who.name} size={44} />
+              <Avatar name={who.name} size={who.photo ? 64 : 44} />
               <div className="min-w-0 flex-1">
                 <h1 id="hello-title" className="font-display text-xl">
                   Здравствуйте, {who.name}!

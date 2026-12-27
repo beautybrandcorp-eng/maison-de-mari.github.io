@@ -2,6 +2,7 @@
 
 import { photoSrc } from "@/data/photos";
 import { BottleImg } from "./bottle-img";
+import { PrivacyNote } from "./privacy-note";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { ArrowLeft, Minus, Plus, X } from "lucide-react";
 import Link from "next/link";
@@ -402,6 +403,7 @@ export function FormStep({ items, onDone }: { items: CartItem[]; onDone: () => v
             Отправить <span className="text-[13px] normal-case tracking-[0.02em]">@{MANAGERS[1]}</span>
           </span>
         </button>
+        <PrivacyNote kind="order" className="mt-3 text-center" />
       </div>
     </form>
   );

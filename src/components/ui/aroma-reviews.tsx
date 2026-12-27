@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import { PrivacyNote } from "./privacy-note";
 import { reviewWord, reviewsEnabled, submitReview, type SiteReview } from "@/lib/reviews";
 
 const STAR = "M12 2.8l2.8 5.9 6.4.8-4.7 4.4 1.2 6.4L12 17.2l-5.7 3.1 1.2-6.4-4.7-4.4 6.4-.8L12 2.8z";
@@ -182,7 +183,10 @@ function ReviewForm({ slug, title, onSent, onCancel }: { slug: string; title: st
           Отмена
         </button>
       </div>
-      <p className="text-[12px] text-soft">Отзыв появится на сайте после проверки.</p>
+      <div className="space-y-1">
+        <p className="text-[12px] text-soft">Отзыв появится на сайте после проверки.</p>
+        <PrivacyNote kind="review" />
+      </div>
     </form>
   );
 }

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Ornament, SectionHead } from "@/components/ui/section-head";
 import { JsonLd } from "@/components/ui/json-ld";
+import { Diamond, PANEL } from "@/components/ui/label-panel";
 import { MANAGERS, MANAGERS_TEXT, tgLink } from "@/lib/contacts";
 
 export const metadata: Metadata = {
@@ -10,19 +11,6 @@ export const metadata: Metadata = {
   alternates: { canonical: "/voprosy/" },
 };
 
-
-/**
- * Подложка под текстом поверх рельефа — как этикетка флакона: тёплая бумага (от белого к бумажному),
- * тонкая золотая рамка и внутренняя золотая линия, сверху по центру — фирменный ромб.
- */
-const PANEL =
-  "relative rounded-[1.75rem] bg-[linear-gradient(180deg,color-mix(in_srgb,var(--color-card)_95%,transparent),color-mix(in_srgb,var(--color-paper)_95%,transparent))] shadow-[0_28px_60px_-34px_rgba(90,60,25,0.5)] ring-1 ring-gold/35 backdrop-blur-md " +
-  "before:pointer-events-none before:absolute before:inset-[7px] before:rounded-[1.4rem] before:border before:border-gold/20";
-
-/** ромб на верхней рамке плашки */
-function Diamond() {
-  return <span aria-hidden className="absolute -top-[5px] left-1/2 block size-2.5 -translate-x-1/2 rotate-45 border border-gold bg-paper" />;
-}
 
 /**
  * Частые вопросы. Только то, что бутик уже говорит на сайте: распив 5 и 10 мл в сумах, полные флаконы в наличии, цена в долларах,

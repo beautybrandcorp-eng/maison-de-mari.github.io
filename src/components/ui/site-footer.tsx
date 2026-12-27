@@ -116,6 +116,9 @@ export function SiteFooter() {
             <Link href="/voprosy/" className={`min-h-11 content-center ${link}`}>
               Вопросы и ответы
             </Link>
+            <Link href="/dannye/" prefetch={false} className={`min-h-11 content-center ${link}`}>
+              Персональные данные
+            </Link>
             <button type="button" onClick={() => cartPanel.open()} className={`min-h-11 ${link}`}>
               Корзина
             </button>
