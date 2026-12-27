@@ -97,7 +97,7 @@ export function SiteFooter() {
           ))}
         </nav>
         <div className="mt-4 flex flex-col gap-5 border-t border-ink/10 pt-6 sm:flex-row sm:items-center sm:justify-between">
-          <nav aria-label="Разделы в подвале" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px]">
+          <nav aria-label="Разделы в подвале" className="flex flex-wrap items-center gap-x-6 gap-y-2 text-[13px] lg:shrink-0 lg:gap-x-[1.1rem]">
             <Link href="/" className={`min-h-11 content-center ${link}`}>
               Главная
             </Link>
@@ -123,7 +123,7 @@ export function SiteFooter() {
               Корзина
             </button>
           </nav>
-          <p className="text-[12px] tracking-[0.04em] text-soft">© {new Date().getFullYear()} Maison De Mari · парфюмерный бутик в Ташкенте</p>
+          <p className="text-[12px] tracking-[0.04em] text-balance text-soft sm:text-right">© {new Date().getFullYear()} Maison De Mari · парфюмерный бутик в Ташкенте</p>
         </div>
       </div>
     </footer>
